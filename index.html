@@ -23,8 +23,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .btn:disabled{filter:grayscale(.9) brightness(.6);cursor:not-allowed}
 
 /* ---------- title ---------- */
+#scr-title{background:#000}
 #title-cv{position:absolute;inset:0;width:100%;height:100%;display:block}
-.title-ui{position:absolute;left:0;right:0;bottom:max(5vh,20px);display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 16px}
+.title-ui{position:absolute;left:0;right:0;bottom:max(5vh,20px);display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 16px;opacity:0;transform:translateY(18px);transition:opacity .35s ease-out,transform .35s ease-out}
+.title-ui.in{opacity:1;transform:none}
 .title-ui .btn{width:min(330px,100%);font-size:24px}
 .title-ui small{color:var(--mute);font-size:13px;text-align:center}
 
@@ -167,7 +169,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
   .ab{width:min(76px,20vw);height:min(76px,20vw)}
   #abtns{gap:7px}
 }
-@media(prefers-reduced-motion:reduce){#ult div{animation-duration:.01s}.ab{transition:none}}
+@media(prefers-reduced-motion:reduce){.title-ui{transition:none}#ult div{animation-duration:.01s}.ab{transition:none}}
 </style>
 </head>
 <body>
@@ -1260,36 +1262,6 @@ function sprayTag(text, width, color, seed) {
   lc.globalAlpha = 1; lc.globalCompositeOperation = 'source-over';
   return L;
 }
-function drawTitle(cv) {
-  const dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
-  if (!W || !H) return;
-  cv.width = W * dpr; cv.height = H * dpr;
-  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const R = mulberry32(42);
-  paintBricks(c, 0, 0, W, H, Math.max(16, Math.min(W, H) / 22), R, '#7a4a35');
-  // faded old tags on the wall
-  for (let i = 0; i < 5; i++) { const p = []; const x0 = R() * W, y0 = H * (0.55 + R() * 0.35); for (let k = 0; k < 6; k++) p.push([x0 + k * 22 + R() * 14, y0 + (R() - 0.5) * 40]); sprayLine(c, p, [FACTIONS.gaddis.color, FACTIONS.avagads.color, '#e8e0d0'][i % 3], 6, R); }
-  // lamp light from above + grime
-  let g = c.createRadialGradient(W / 2, H * 0.12, 10, W / 2, H * 0.3, Math.max(W, H) * 0.75);
-  g.addColorStop(0, 'rgba(255,210,140,.28)'); g.addColorStop(0.5, 'rgba(40,20,10,.35)'); g.addColorStop(1, 'rgba(8,4,2,.88)');
-  c.fillStyle = g; c.fillRect(0, 0, W, H);
-  // ---- BROWN TOWN: clean heavy letters painted on the wall ----
-  const lw = Math.min(W * 0.9, 920);
-  let fs = 100; c.font = `900 ${fs}px "Arial Black","Helvetica Neue",Arial,sans-serif`;
-  fs = fs * lw / c.measureText('BROWN TOWN').width;
-  fs = Math.min(fs, H * 0.2);
-  c.font = `900 ${fs}px "Arial Black","Helvetica Neue",Arial,sans-serif`;
-  c.textAlign = 'center'; c.textBaseline = 'middle';
-  const cx = W / 2, cy = Math.min(H * 0.3, H * 0.5 - 150);
-  const by = Math.max(cy, fs * 0.7 + 10);
-  for (let i = Math.ceil(fs * 0.07); i > 0; i--) { c.fillStyle = '#2a1709'; c.fillText('BROWN TOWN', cx + i * 0.6, by + i); }
-  g = c.createLinearGradient(0, by - fs / 2, 0, by + fs / 2); g.addColorStop(0, '#f0cd98'); g.addColorStop(1, '#b77a45');
-  c.fillStyle = g; c.fillText('BROWN TOWN', cx, by);
-  c.lineWidth = Math.max(1.5, fs * 0.02); c.strokeStyle = '#3b2210'; c.strokeText('BROWN TOWN', cx, by);
-  // ---- CIVIL WAR: red spray tag sprayed over it ----
-  const tag = sprayTag('CIVIL WAR', lw * 0.8, '#d11a1a', 2024);
-  c.drawImage(tag, cx - tag.width / 2 + lw * 0.04, by + fs * 0.55 - tag.height * 0.42);
-}
 
 
 /* =============================================================================
@@ -2167,6 +2139,155 @@ function drawFxBadge(c, x, y, s, rec) {
   }
   c.restore();
 }
+
+
+/* =============================================================================
+   5c. TITLE — huge wide "BROWN TOWN" slams down, then a red "Civil War" tag
+       is sprayed over it. Click/tap or any key skips the animation.
+   ============================================================================= */
+const TITLE = { played: false, t0: 0, raf: 0, layers: null, parts: [], shake: 0, flash: 0, fired: {}, cv: null };
+const TITLE_FONT = s => `900 ${s}px "Arial Black","Archivo Black","Helvetica Neue",Arial,sans-serif`;
+const TITLE_STRETCH = 1.4;                 // horizontal stretch for the extra-wide look
+// Timeline (ms): each piece falls from `from` scale to 1, then hits.
+const TITLE_TL = [
+  { key: 'l1', start: 120, dur: 230, from: 2.8, rot0: 0 },
+  { key: 'l2', start: 470, dur: 230, from: 2.8, rot0: 0 },
+  { key: 'tag', start: 880, dur: 190, from: 2.0, rot0: -0.42 },
+];
+const TITLE_END = 1500;
+
+// White line of title text, tightly cropped, on its own canvas.
+function titleLine(text, fs, dpr) {
+  const m = mk(1, 1).getContext('2d'); m.font = TITLE_FONT(fs);
+  const mt = m.measureText(text), asc = mt.actualBoundingBoxAscent || fs * 0.72, desc = mt.actualBoundingBoxDescent || 0;
+  const sw = fs * 0.07, w = Math.ceil(mt.width * TITLE_STRETCH + sw * TITLE_STRETCH) + 8, h = Math.ceil(asc + desc + sw) + 8;
+  const c = mk(Math.ceil(w * dpr), Math.ceil(h * dpr)), x = c.getContext('2d');
+  x.scale(dpr, dpr); x.font = TITLE_FONT(fs); x.textBaseline = 'alphabetic'; x.fillStyle = '#fff';
+  x.save(); x.translate(w / 2, 4 + sw / 2 + asc); x.scale(TITLE_STRETCH, 1); x.textAlign = 'center';
+  x.strokeStyle = '#fff'; x.lineWidth = sw; x.lineJoin = 'miter'; x.strokeText(text, 0, 0); x.fillText(text, 0, 0); x.restore();
+  return { c, w, h };
+}
+// Chunky rounded red tag with a fuzzy sprayed edge and overspray specks.
+function titleTag(text, width, dpr) {
+  const probe = mk(1, 1).getContext('2d'); probe.font = TITLE_FONT(100);
+  const SP = 0.11;                                              // extra letter spacing (fraction of font size)
+  const fs = 100 * width / (probe.measureText(text).width + SP * 100 * (text.length - 1) + 20);
+  const sw = fs * 0.17, pad = fs * 0.38, w = Math.ceil(width + pad * 2), h = Math.ceil(fs * 1.25 + pad * 2);
+  const S = dpr, W = Math.ceil(w * S), H = Math.ceil(h * S), R = mulberry32(77);
+  const mask = mk(W, H), mx = mask.getContext('2d');
+  mx.scale(S, S); mx.font = TITLE_FONT(fs); mx.textAlign = 'center'; mx.textBaseline = 'middle';
+  mx.fillStyle = mx.strokeStyle = '#e8463b'; mx.lineJoin = 'round'; mx.lineCap = 'round'; mx.lineWidth = sw;
+  // letters drawn one by one so the fat round stroke doesn't merge them; each gets a small random bounce
+  mx.textAlign = 'left';
+  const widths = [...text].map(ch => mx.measureText(ch).width), total = widths.reduce((a, b) => a + b, 0) + fs * SP * (text.length - 1);
+  let px = w / 2 - total / 2;
+  [...text].forEach((ch, i) => {
+    const y = h / 2 + fs * 0.04 + (R() - 0.5) * fs * 0.06;
+    mx.save(); mx.translate(px + widths[i] / 2, y); mx.rotate((R() - 0.5) * 0.08);
+    mx.strokeText(ch, -widths[i] / 2, 0); mx.fillText(ch, -widths[i] / 2, 0); mx.restore();
+    px += widths[i] + fs * SP;
+  });
+  const out = mk(W, H), o = out.getContext('2d');
+  o.shadowColor = '#e8463b'; o.shadowBlur = fs * 0.035 * S;      // soft sprayed edge
+  o.drawImage(mask, 0, 0); o.shadowBlur = 0; o.drawImage(mask, 0, 0);
+  // overspray: specks just outside the letter edges, a few darker ones inside
+  const A = mx.getImageData(0, 0, W, H).data, a = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? 0 : A[((y | 0) * W + (x | 0)) * 4 + 3];
+  const d = Math.max(2, fs * 0.06 * S), tries = Math.min(90000, W * H / 18);
+  for (let i = 0; i < tries; i++) {
+    const x = R() * W, y = R() * H; if (a(x, y) < 128) continue;
+    if (a(x + d, y) && a(x - d, y) && a(x, y + d) && a(x, y - d)) { if (R() < 0.04) { o.fillStyle = 'rgba(120,10,10,.18)'; o.fillRect(x, y, S * 1.4, S * 1.4); } continue; }
+    const ang = R() * TAU, r = d * (0.4 + R() * 1.1);
+    o.fillStyle = `rgba(232,70,59,${0.35 + R() * 0.5})`;
+    o.beginPath(); o.arc(x + Math.cos(ang) * r, y + Math.sin(ang) * r, S * (0.4 + R() * 1.1), 0, TAU); o.fill();
+  }
+  return { c: out, w, h, fs };
+}
+function titleLayout(cv) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth || 1, H = cv.clientHeight || 1;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const ui = document.querySelector('.title-ui'), uiH = ui ? ui.offsetHeight + 30 : 240;
+  const areaH = Math.max(140, H - uiH);
+  // size from the width of "BROWN", capped so the whole block fits above the buttons
+  const m = mk(1, 1).getContext('2d'); m.font = TITLE_FONT(100);
+  const w100 = m.measureText('BROWN').width * TITLE_STRETCH, cap100 = m.measureText('BROWN').actualBoundingBoxAscent || 72;
+  let fs = 100 * Math.min(W * 0.88, 1150) / w100;
+  fs = Math.min(fs, 100 * areaH * 0.86 / (cap100 * 3.0));
+  let l1, l2, gap, lineW, tag, blockH;
+  for (let pass = 0; pass < 2; pass++) {                      // second pass shrinks to fit if needed
+    l1 = titleLine('BROWN', fs, dpr); l2 = titleLine('TOWN', fs, dpr);
+    gap = l1.h * 0.2; lineW = l1.w; blockH = l1.h + gap + l2.h + lineW * 0.6 * 0.16;
+    if (blockH <= areaH * 0.88) break;
+    fs *= areaH * 0.88 / blockH;
+  }
+  tag = titleTag('Civil War', lineW * 0.6, dpr);
+  const top = Math.max(12, (areaH - blockH) / 2);
+  const cx = W / 2;
+  return { dpr, W, H, l1: { ...l1, x: cx, y: top + l1.h / 2 }, l2: { ...l2, x: cx, y: top + l1.h + gap + l2.h / 2 },
+    tag: { ...tag, x: cx + lineW * 0.12, y: top + l1.h + gap + l2.h + tag.fs * 0.02, rot: -0.14 } };
+}
+function drawTitle(cv) {
+  TITLE.cv = cv; TITLE.layers = titleLayout(cv);
+  const ui = document.querySelector('.title-ui');
+  if (TITLE.played || reduced()) { TITLE.played = true; ui.classList.add('in'); titleFrame(TITLE_END + 2000); return; }
+  if (TITLE.raf) return;                          // already animating: the loop picks up the new layout
+  ui.classList.remove('in');
+  TITLE.t0 = performance.now(); TITLE.parts = []; TITLE.fired = {}; TITLE.shake = 0; TITLE.flash = 0;
+  const loop = now => {
+    const t = now - TITLE.t0;
+    titleFrame(t);
+    if (t > 1150) ui.classList.add('in');
+    if (state.screen === 'title' && (t < TITLE_END || TITLE.parts.length)) TITLE.raf = requestAnimationFrame(loop);
+    else { TITLE.raf = 0; TITLE.played = true; ui.classList.add('in'); titleFrame(TITLE_END + 2000); }
+  };
+  TITLE.raf = requestAnimationFrame(loop);
+}
+function skipTitle() { if (TITLE.raf && !TITLE.played) { TITLE.t0 = performance.now() - TITLE_END; TITLE.parts = []; } }
+function titleImpact(L, big, red) {
+  TITLE.shake = Math.max(TITLE.shake, big ? 1 : 0.55); TITLE.flash = big ? 0.22 : 0.1;
+  const n = red ? 70 : 46;
+  for (let i = 0; i < n; i++) {
+    const ang = red ? Math.random() * TAU : (Math.random() < 0.5 ? Math.PI : 0) + (Math.random() - 0.5) * 0.9;
+    const sp = (red ? 2 : 3) + Math.random() * (red ? 7 : 9);
+    const x = red ? L.x + (Math.random() - 0.5) * L.w * 0.7 : L.x + (Math.random() - 0.5) * L.w * 1.02;
+    const y = red ? L.y + (Math.random() - 0.5) * L.h * 0.4 : L.y + L.h * 0.42;
+    TITLE.parts.push({ x, y, vx: Math.cos(ang) * sp, vy: red ? Math.sin(ang) * sp : -Math.random() * 3.5, life: 1, decay: 0.018 + Math.random() * 0.03,
+      r: red ? 1 + Math.random() * 2.6 : 1.2 + Math.random() * 3.5, col: red ? '#e8463b' : (Math.random() < 0.5 ? '#ffffff' : '#8d8d8d') });
+  }
+}
+function titleFrame(t) {
+  const cv = TITLE.cv, L = TITLE.layers; if (!cv || !L) return;
+  const c = cv.getContext('2d');
+  c.setTransform(L.dpr, 0, 0, L.dpr, 0, 0);
+  c.fillStyle = '#000'; c.fillRect(0, 0, L.W, L.H);
+  const sh = TITLE.shake * TITLE.shake * Math.min(L.W, L.H) * 0.025;
+  c.save(); c.translate((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh);
+  for (const step of TITLE_TL) {
+    const P = L[step.key]; if (t < step.start) continue;
+    const k = Math.min(1, (t - step.start) / step.dur), e = k * k * k;
+    if (k >= 1 && !TITLE.fired[step.key]) { TITLE.fired[step.key] = t; if (t < TITLE_END + 500) titleImpact(P, step.key === 'l1', step.key === 'tag'); }
+    const since = TITLE.fired[step.key] != null ? t - TITLE.fired[step.key] : -1;
+    const sq = since >= 0 && since < 140 ? Math.sin(since / 140 * Math.PI) * 0.07 : 0;   // squash on landing
+    const s = lerp(step.from, 1, e), rot = (P.rot || 0) + step.rot0 * (1 - e);
+    const draw = (scale, alpha) => {
+      c.save(); c.globalAlpha = alpha; c.translate(P.x, P.y); c.rotate(rot); c.scale(scale * (1 + sq), scale * (1 - sq));
+      c.drawImage(P.c, -P.w / 2, -P.h / 2, P.w, P.h); c.restore();
+    };
+    if (k < 1) { draw(s * 1.18, 0.12 * k); draw(s * 1.08, 0.2 * k); }                     // speed ghosts while falling
+    draw(s, Math.min(1, k * 2.2));
+  }
+  c.restore();
+  // dust and paint specks
+  for (let i = TITLE.parts.length - 1; i >= 0; i--) {
+    const p = TITLE.parts[i]; p.x += p.vx; p.y += p.vy; p.vy += 0.18; p.vx *= 0.95; p.life -= p.decay;
+    if (p.life <= 0) { TITLE.parts.splice(i, 1); continue; }
+    c.globalAlpha = p.life * 0.9; c.fillStyle = p.col; c.beginPath(); c.arc(p.x, p.y, p.r, 0, TAU); c.fill();
+  }
+  c.globalAlpha = 1;
+  if (TITLE.flash > 0.005) { c.fillStyle = `rgba(255,255,255,${TITLE.flash})`; c.fillRect(0, 0, L.W, L.H); }
+  TITLE.flash *= 0.82; TITLE.shake = Math.max(0, TITLE.shake - 0.06);
+}
+document.getElementById('scr-title').addEventListener('pointerdown', e => { if (!e.target.closest('button')) skipTitle(); });
+document.addEventListener('keydown', e => { if (state.screen === 'title' && !TITLE.played) skipTitle(); });
 
 
 /* =============================================================================
