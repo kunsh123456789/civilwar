@@ -1,0 +1,1840 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brown Town: Civil War</title>
+<meta name="claude:search" content="A turn-based tactical team fighting game where two street factions, Gaddis and Avagads, battle in a gritty alley. Pick a side and a squad, then fight with speed-based turn order, basic, special and ultimate abilities, energy, buffs and debuffs, and an auto-battle mode. Drawn entirely in code with a spray-painted graffiti logo over a brick wall. A squad RPG combat prototype in the style of mobile hero-collector battlers.">
+<style>
+:root{color-scheme:dark;--bg:#17110d;--panel:#211812;--panel2:#2d2118;--ink:#f4e7d4;--mute:#bda88f;--tan:#d9a066;--red:#d7262b;--line:#4a3628;--gad:#3f7be0;--ava:#f08a24;--buff:#3fbf6a;--debuff:#d8433a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+.heavy,h1,h2,h3{font-family:"Arial Black","Helvetica Neue",Impact,system-ui,sans-serif;font-weight:900;line-height:1.05;margin:0}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+button{font:inherit;color:inherit}
+.btn{min-height:44px;padding:10px 22px;border-radius:10px;border:2px solid var(--line);background:var(--panel2);color:var(--ink);font-weight:800;cursor:pointer;transition:transform .08s,background .15s}
+.btn:hover{background:#3a2b20}
+.btn:active{transform:translateY(1px)}
+.btn:focus-visible,.card:focus-visible,.fac:focus-visible,.ab:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--tan);outline-offset:2px}
+.btn.primary{background:var(--red);border-color:#ff7a66;color:#fff}
+.btn.primary:hover{background:#ec3a34}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.on{background:var(--tan);color:#1b120b;border-color:#f3c792}
+
+/* ---------- title ---------- */
+#title-cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.title-ui{position:absolute;left:0;right:0;bottom:max(6vh,24px);display:flex;flex-direction:column;align-items:center;gap:12px;padding:0 16px}
+.title-ui .btn{width:min(320px,100%);font-size:19px;background:rgba(33,24,18,.88);backdrop-filter:blur(2px)}
+.title-ui .btn.primary{background:var(--red)}
+.title-ui small{color:var(--mute);font-size:13px;text-align:center}
+
+/* ---------- select / settings ---------- */
+.page{overflow-y:auto;padding:16px max(16px,4vw) 32px}
+.bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.bar h2{font-size:clamp(26px,4vw,40px);color:var(--tan)}
+.factions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.fac{position:relative;text-align:left;border-radius:14px;padding:16px 18px;border:3px solid var(--line);background:var(--panel);cursor:pointer;min-height:96px;overflow:hidden}
+.fac h3{font-size:clamp(24px,3.4vw,38px)}
+.fac p{margin:6px 0 0;color:var(--mute);font-size:14px}
+.fac.sel{border-color:var(--fc);background:linear-gradient(120deg,var(--fcd) 0%,var(--panel) 75%)}
+.fac::after{content:"";position:absolute;right:-30px;top:-30px;width:120px;height:120px;border-radius:50%;background:var(--fc);opacity:.18}
+.sel-main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.card{position:relative;display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;text-align:left;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--panel);cursor:pointer}
+.card img{width:84px;height:110px;border-radius:8px;background:#100b08}
+.card b{font-size:18px;display:block}
+.card .role{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--panel2);margin:2px 0 6px}
+.card .st{display:block;font-size:13px;color:var(--mute);line-height:1.5}
+.card .meta{display:flex;flex-direction:column;align-items:flex-start}
+.card ul{grid-column:1/-1;margin:2px 0 0;padding:0;list-style:none;font-size:13px;color:var(--mute)}
+.card ul i{font-style:normal;color:var(--ink)}
+.card.sel{border-color:var(--tan);background:#33251a}
+.card .num{position:absolute;top:6px;left:6px;width:26px;height:26px;border-radius:50%;background:var(--tan);color:#1b120b;font-weight:900;display:grid;place-items:center;font-size:14px}
+.card.todo{border-style:dashed}
+.squad{position:sticky;top:0;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.squad h3{font-size:18px}
+.slots{display:flex;flex-wrap:wrap;gap:8px}
+.slot{width:56px;text-align:center;font-size:12px;color:var(--mute)}
+.slot img,.slot .empty{width:56px;height:56px;border-radius:50%;display:block;border:3px solid var(--line);background:#100b08}
+.slot.p img{border-color:var(--pc)}
+.squad .btn{width:100%}
+.hint{font-size:13px;color:var(--mute);margin:0}
+.set{display:grid;gap:14px;max-width:560px}
+.set label{display:grid;gap:6px;font-weight:700}
+.set select{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border-radius:10px;background:var(--panel2);color:var(--ink);border:2px solid var(--line)}
+.set .chk{display:flex;align-items:center;gap:10px}
+.set .chk input{width:22px;height:22px}
+@media(max-width:760px){.sel-main{grid-template-columns:minmax(0,1fr)}.squad{position:static;order:-1}}
+
+/* ---------- battle ---------- */
+#topbar{display:flex;align-items:center;gap:10px;padding:6px 10px;background:#100b08;border-bottom:2px solid var(--line)}
+#order{flex:1;display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none;padding:2px}
+.oc{flex:none;display:flex;flex-direction:column;align-items:center;width:46px;font-size:11px;color:var(--mute);line-height:1.1}
+.oc img{width:40px;height:40px;border-radius:50%;border:3px solid var(--tc);background:#0c0806}
+.oc.now{width:58px;color:var(--ink);font-weight:800}
+.oc.now img{width:52px;height:52px;box-shadow:0 0 0 2px #fff}
+.oc span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ctrls{display:flex;gap:6px;flex:none}
+#ctrls .btn{padding:8px 12px;min-width:48px}
+#stage{position:relative;flex:1;min-height:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+#prompt{position:absolute;top:8px;left:50%;transform:translateX(-50%);background:rgba(16,11,8,.82);border:1px solid var(--line);padding:6px 14px;border-radius:99px;font-size:14px;font-weight:700;white-space:nowrap;pointer-events:none;max-width:94%;overflow:hidden;text-overflow:ellipsis}
+#hud{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:12px;padding:8px 12px 10px;background:#100b08;border-top:2px solid var(--line)}
+#log{height:128px;overflow-y:auto;font-size:13px;line-height:1.35;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+#log div{padding:2px 0 2px 7px;border-left:3px solid var(--line);margin-bottom:2px}
+#log .p{border-left-color:var(--pc)}
+#log .e{border-left-color:var(--ec)}
+#log .ko{color:#ff8b7a;font-weight:700}
+#log .sys{color:var(--mute)}
+#abil{display:flex;flex-direction:column;gap:6px}
+#actor{display:flex;align-items:center;gap:10px;font-size:14px}
+#actor b{font-size:16px}
+.ebar{flex:1;max-width:220px;height:10px;border-radius:5px;background:#0c0806;border:1px solid var(--line);overflow:hidden}
+.ebar i{display:block;height:100%;background:linear-gradient(90deg,#3cc8e8,#8ff0ff)}
+#abtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ab{position:relative;text-align:left;min-height:64px;padding:7px 10px;border-radius:10px;border:2px solid var(--line);background:var(--panel2);cursor:pointer;line-height:1.2}
+.ab small{display:block;font-size:12px;color:var(--mute);font-weight:700}
+.ab b{display:block;font-size:14px;margin:2px 0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ab .cost{display:flex;gap:2px;align-items:center;font-size:12px;color:var(--mute)}
+.ab .cost i{width:8px;height:8px;transform:rotate(45deg);background:#3cc8e8;display:inline-block;margin-right:2px}
+.ab.ult{border-color:#7a4d1c}
+.ab.sel{border-color:var(--tan);background:#45311f;box-shadow:0 0 0 2px rgba(217,160,102,.35)}
+.ab:disabled{opacity:.42;cursor:not-allowed}
+.ab .cd{position:absolute;right:8px;top:6px;font-size:12px;font-weight:800;color:#ffcf6e}
+#adesc{font-size:13px;color:var(--mute);min-height:2.6em}
+.modal{position:absolute;inset:0;background:rgba(8,5,3,.72);display:grid;place-items:center;padding:16px;z-index:5}
+.mbox{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:22px;width:min(420px,100%);display:flex;flex-direction:column;gap:10px;text-align:center}
+.mbox h2{font-size:clamp(36px,7vw,56px)}
+.mbox .btn{width:100%}
+#res-title.win{color:#7ee08f}
+#res-title.lose{color:#ff6b5b}
+.rstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 8px}
+.rstats div{background:var(--panel2);border-radius:10px;padding:8px 4px;font-size:12px;color:var(--mute)}
+.rstats b{display:block;font-size:18px;color:var(--ink)}
+@media(max-width:700px){#hud{grid-template-columns:minmax(0,1fr);padding:6px 8px}#abil{order:-1}#log{height:70px}.ab{min-height:56px;padding:6px 8px}.ab b{font-size:13px}#adesc{min-height:0;font-size:12px}#ctrls .btn{padding:6px 9px;min-width:44px;font-size:14px}}
+@media(prefers-reduced-motion:reduce){.btn{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ================= TITLE ================= -->
+  <section id="scr-title" class="screen">
+    <canvas id="title-cv" aria-hidden="true"></canvas>
+    <h1 class="sr">Brown Town: Civil War</h1>
+    <div class="title-ui">
+      <button class="btn primary" id="b-play">Play</button>
+      <button class="btn" id="b-team">Team Select</button>
+      <button class="btn" id="b-settings">Settings</button>
+      <small>Prototype build: placeholder fighters and balance</small>
+    </div>
+  </section>
+
+  <!-- ================= TEAM SELECT ================= -->
+  <section id="scr-select" class="screen page" hidden>
+    <div class="bar"><button class="btn" data-go="title">Back</button><h2>Pick your side</h2></div>
+    <div id="factions" class="factions"></div>
+    <div class="sel-main">
+      <div id="roster" class="roster"></div>
+      <aside class="squad">
+        <h3>Your squad <span id="sq-count"></span></h3>
+        <div id="sq-slots" class="slots"></div>
+        <p class="hint">Tap fighters to add or remove them. Order sets formation, top to bottom.</p>
+        <h3 id="en-head">Enemy</h3>
+        <div id="en-slots" class="slots"></div>
+        <button id="b-reroll" class="btn">Shuffle enemy</button>
+        <button id="b-fight" class="btn primary">Fight</button>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ================= SETTINGS ================= -->
+  <section id="scr-settings" class="screen page" hidden>
+    <div class="bar"><button class="btn" data-go="title">Back</button><h2>Settings</h2></div>
+    <div class="set">
+      <label>Team size <select id="s-size"></select></label>
+      <label>Energy <select id="s-energy"><option value="per_character">Per fighter</option><option value="team_shared">Shared team pool</option></select></label>
+      <label>Battle speed <select id="s-speed"><option value="1">1x</option><option value="2">2x</option><option value="3">3x</option></select></label>
+      <label class="chk"><input type="checkbox" id="s-motion"> Reduce motion (no idle bob or screen shake)</label>
+      <button class="btn" id="s-clear">Forget saved team</button>
+      <p class="hint" id="s-note">Settings are saved in this browser when storage is available.</p>
+    </div>
+  </section>
+
+  <!-- ================= BATTLE ================= -->
+  <section id="scr-battle" class="screen" hidden>
+    <div id="topbar">
+      <div id="order" aria-label="Turn order"></div>
+      <div id="ctrls">
+        <button class="btn" id="b-auto" aria-pressed="false">Auto</button>
+        <button class="btn" id="b-speed">1x</button>
+        <button class="btn" id="b-pause" aria-label="Pause">II</button>
+      </div>
+    </div>
+    <div id="stage"><canvas id="cv"></canvas><div id="prompt"></div></div>
+    <div id="hud">
+      <div id="log" aria-live="polite"></div>
+      <div id="abil">
+        <div id="actor"></div>
+        <div id="abtns"></div>
+        <div id="adesc"></div>
+      </div>
+    </div>
+    <div id="pause" class="modal" hidden>
+      <div class="mbox">
+        <h2>Paused</h2>
+        <button class="btn primary" id="p-resume">Resume</button>
+        <button class="btn" id="p-restart">Restart battle</button>
+        <button class="btn" id="p-team">Team select</button>
+        <button class="btn" id="p-quit">Quit to title</button>
+      </div>
+    </div>
+    <div id="result" class="modal" hidden>
+      <div class="mbox">
+        <h2 id="res-title">Victory</h2>
+        <p id="res-sub" class="hint"></p>
+        <div class="rstats" id="res-stats"></div>
+        <button class="btn primary" id="r-rematch">Rematch</button>
+        <button class="btn" id="r-team">Team select</button>
+        <button class="btn" id="r-title">Title screen</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+/* =============================================================================
+   BROWN TOWN: CIVIL WAR  —  turn-based tactical team fighter (skeleton build)
+   =============================================================================
+   Everything lives in this one file. Sections, in order:
+     1. DATA      CONFIG, FACTIONS, EFFECTS, ABILITIES, CHARACTERS   <- edit here
+     2. UTILS     rng, storage (localStorage wrapped in try/catch)
+     3. ENGINE    Battle class: turn meter, abilities, damage, effects, passives
+     4. AI        enemy brain (also drives the AUTO button)
+     5. RENDER    models, effect icons, arena, logo (all drawn with canvas)
+     6. UI        screens, battle HUD, input, game loop
+
+   ---------------------------------------------------------------------------
+   HOW TO ADD / EDIT A CHARACTER
+   ---------------------------------------------------------------------------
+   1. Add an entry to CHARACTERS (key = unique id, lowercase):
+        myguy: {
+          name: 'My Guy', faction: 'gaddis', role: 'Blaster',
+          bio: 'One line shown nowhere yet; notes for you.',
+          model: { type: 'capsule', accent: '#ff00aa', height: 1, width: 1, head: 1 },
+          stats: { hp, damage, armor, focus, resist, speed, crit, critDmg, barrier },
+          abilities: { basic: 'myguy_basic', special: 'myguy_special',
+                       ultimate: 'myguy_ult', passive: 'myguy_passive' },
+        }
+   2. Write the four abilities in ABILITIES (see below). Passive is optional.
+   3. That's it: rosters, team select, AI and battle pick it up automatically.
+   Visuals: `model.type` names a draw function in MODELS (RENDER section).
+   To give a character a real look, add a new function to MODELS
+   (e.g. MODELS.dhruvSprite = (ctx, look, o) => {...}) and set model.type to it.
+   Feet are at (0,0), the model faces right; the engine mirrors it for enemies.
+
+   ---------------------------------------------------------------------------
+   HOW TO ADD A NEW ABILITY
+   ---------------------------------------------------------------------------
+   ABILITIES.my_ability = {
+     name: 'Shown Name', desc: 'Tooltip text',
+     target: 'enemy' | 'splash' | 'all_enemies' | 'random' | 'ally' | 'all_allies' | 'self',
+     hits: 3,               // only for target 'random': how many random picks
+     anim: 'melee' | 'ranged' | 'support',
+     cost: 2,               // energy cost (0 for basics)
+     cooldown: 2,           // turns it stays locked after use
+     energyGain: 1,         // energy given to the user after use (basics)
+     steps: [ ...run in order... ],
+   }
+   Steps (each `to` defaults to the ability's targets):
+     { do:'damage', mult:1.2, hits:1, splash:0.5, pierce:0.3,
+       bonusPerStack:{ effect:'bleed', mult:0.3 } }
+     { do:'apply',   effect:'stun', duration:1, chance:0.5, value:0.2, to:'primary' }
+     { do:'heal',    pct:0.2, to:'all_allies' }          // % of the target's max HP
+     { do:'cleanse', count:1, to:'self' }                 // remove debuffs (count:99 = all)
+     { do:'dispel',  count:1 }                            // remove buffs from enemies
+     { do:'tm',      amount:-0.3 }                        // turn meter, fraction of full
+     { do:'energy',  amount:1, to:'self' }
+     { do:'clear',   effect:'bleed' }                     // remove one effect by id
+   `to` values: targets, primary, self, adjacent, all_allies, all_enemies,
+                lowest_ally, attacker (passives on hit), random_enemy
+   Passives add: trigger: 'battleStart' | 'turnStart' | 'onHit' | 'allyKO',
+                 chance: 0..1, cond: (battle, unit, data) => boolean
+
+   ---------------------------------------------------------------------------
+   HOW TO ADD A NEW STATUS EFFECT
+   ---------------------------------------------------------------------------
+   EFFECTS.my_effect = {
+     name: 'Shown Name', kind: 'buff' | 'debuff', icon: 'sword' (see ICONS),
+     duration: 2,             // default turns; counts down at the end of the holder's turns
+     stackable: false, maxStacks: 1,
+     permanent: false,        // true = no countdown (removed by other means)
+     mods:  { damage:+0.4, speed:-0.3, damageTaken:-0.35, crit:+0.1, ... },  // % stat changes
+     flags: { taunt:true }    // engine checks: taunt, stun, blind, immune,
+                              //   abilityBlock, healBlock, deflect
+     onApply(b, unit, effect, step) {}, onRemove(b, unit, effect) {},
+     onTurnStart(b, unit, effect) {},   // ticks: use b.heal() / b.trueDamage()
+   }
+   Then use it from any ability with { do:'apply', effect:'my_effect' }.
+   Add a glyph to ICONS (RENDER section) if you want a new icon shape.
+   ============================================================================= */
+(() => {
+'use strict';
+
+/* =============================================================================
+   1. DATA
+   ============================================================================= */
+
+// ---------------------------------------------------------------- CONFIG ----
+const CONFIG = {
+  TEAM_SIZE: 4,                 // fighters per side (Settings can lower it)
+  ENERGY_MODE: 'per_character', // 'per_character' (each fighter) | 'team_shared' (one pool per team)
+  ENERGY_START: 1,              // per-fighter starting energy
+  ENERGY_MAX: 10,               // per-fighter cap
+  TEAM_ENERGY_START: 3,         // shared-pool starting energy
+  TEAM_ENERGY_MAX: 20,          // shared-pool cap
+  ENERGY_PER_TURN: 1,           // gained at the start of each of a fighter's turns
+  TURN_METER_MAX: 1000,         // a fighter acts when its meter reaches this
+  START_TM_MAX: 0.25,           // random head start, fraction of a full meter
+  GLOBAL_DAMAGE: 1.3,           // multiplies every hit: raise to shorten fights, lower to lengthen them
+  ARMOR_K: 1200,                // armor mitigation curve: armor / (armor + ARMOR_K)
+  DAMAGE_VARIANCE: 0.06,        // +/- random spread on each hit
+  RESIST_SCALE: 300,            // how fast Resistance beats Focus (see addEffect)
+  MIN_DEBUFF_CHANCE: 0.15,      // floor on landing a debuff vs high Resistance
+  MAX_TURNS: 300,               // safety stop: higher total HP% wins
+  TURN_PREVIEW: 8,              // portraits in the turn-order bar
+  WORLD: { w: 780, h: 540, horizon: 190 },              // logical arena size
+  FORMATION: { frontGap: 108, backGap: 228, centerY: 362, gapY: 62 }, // staggered columns; gapY grows on tall screens
+  ROLES: ['Blaster', 'Brawler', 'Protector', 'Support', 'Controller'],
+};
+
+// -------------------------------------------------------------- FACTIONS ----
+const FACTIONS = {
+  gaddis:  { name: 'Gaddis',  color: '#3f7be0', dark: '#1b3566', light: '#a9c6ff', blurb: 'Small crew, loud mouths.' },
+  avagads: { name: 'Avagads', color: '#f08a24', dark: '#6a3408', light: '#ffd09a', blurb: 'Deep bench, zero chill.' },
+};
+
+// --------------------------------------------------------------- EFFECTS ----
+// mods are percentage changes to stats; flags are switches the engine checks.
+const EFFECTS = {
+  // ---- positive ----
+  offense_up:  { name: 'Offense Up',   kind: 'buff', icon: 'sword',  duration: 2, mods: { damage: +0.40 } },
+  defense_up:  { name: 'Defense Up',   kind: 'buff', icon: 'shield', duration: 2, mods: { damageTaken: -0.25 } },
+  speed_up:    { name: 'Speed Up',     kind: 'buff', icon: 'speed',  duration: 2, mods: { speed: +0.30 } },
+  regen:       { name: 'Regeneration', kind: 'buff', icon: 'plus',   duration: 2,
+                 onTurnStart(b, u) { b.heal(u, u.maxHp * 0.06, 'Regeneration'); } },
+  deflect:     { name: 'Deflect',      kind: 'buff', icon: 'deflect', duration: 1,
+                 flags: { deflect: true }, reduce: 0.5 },          // next hit -50%, then removed
+  taunt:       { name: 'Taunt',        kind: 'buff', icon: 'taunt',  duration: 1, flags: { taunt: true } },
+  immunity:    { name: 'Immunity',     kind: 'buff', icon: 'immune', duration: 1, flags: { immune: true } },
+  barrier:     { name: 'Barrier',      kind: 'buff', icon: 'barrier', permanent: true,
+                 // step.value = fraction of the holder's max HP added as barrier
+                 onApply(b, u, e, step) { u.barrier = Math.min(u.maxHp, u.barrier + u.maxHp * ((step && step.value) || 0.15)); },
+                 onRemove(b, u) { u.barrier = 0; } },
+  // ---- negative ----
+  offense_down:  { name: 'Offense Down',  kind: 'debuff', icon: 'sword',  duration: 2, mods: { damage: -0.40 } },
+  defense_down:  { name: 'Defense Down',  kind: 'debuff', icon: 'shield', duration: 2, mods: { damageTaken: +0.30 } },
+  slow:          { name: 'Slow',          kind: 'debuff', icon: 'speed',  duration: 2, mods: { speed: -0.30 } },
+  bleed:         { name: 'Bleed',         kind: 'debuff', icon: 'drop',   duration: 2, stackable: true, maxStacks: 5,
+                   onTurnStart(b, u, e) { b.trueDamage(u, u.maxHp * 0.04 * e.stacks, 'Bleed'); } },
+  stun:          { name: 'Stun',          kind: 'debuff', icon: 'stun',   duration: 1, flags: { stun: true } },
+  blind:         { name: 'Blind',         kind: 'debuff', icon: 'blind',  duration: 1, flags: { blind: true } }, // next attack misses
+  ability_block: { name: 'Ability Block', kind: 'debuff', icon: 'block',  duration: 1, flags: { abilityBlock: true } },
+  heal_block:    { name: 'Heal Block',    kind: 'debuff', icon: 'noheal', duration: 2, flags: { healBlock: true } },
+};
+
+// ------------------------------------------------------------- ABILITIES ----
+// Placeholder kits. Every effect and every target type is used at least once.
+const ABILITIES = {
+  // ======== DHRUV (Gaddis, Blaster) ========
+  dhruv_basic: { name: 'Finger Guns', target: 'enemy', anim: 'ranged', energyGain: 1,
+    desc: 'Pew pew. 110% damage to one enemy. 30% chance of Defense Down (1).',
+    steps: [{ do: 'damage', mult: 1.1 }, { do: 'apply', effect: 'defense_down', duration: 1, chance: 0.3 }] },
+  dhruv_special: { name: 'Group Chat Roast', target: 'splash', anim: 'ranged', cost: 2, cooldown: 2,
+    desc: '150% damage to the target and 75% to adjacent enemies. Blinds the main target (1).',
+    steps: [{ do: 'damage', mult: 1.5, splash: 0.5 }, { do: 'apply', effect: 'blind', duration: 1, to: 'primary' }] },
+  dhruv_ult: { name: 'Main Character Moment', target: 'enemy', anim: 'ranged', cost: 6,
+    desc: '300% damage that ignores 30% of armor. Applies Heal Block (2).',
+    steps: [{ do: 'damage', mult: 3.0, pierce: 0.3 }, { do: 'apply', effect: 'heal_block', duration: 2 }] },
+  dhruv_passive: { name: 'Hype Man', trigger: 'turnStart', chance: 0.35,
+    desc: 'On turn start, 35% chance to gain Offense Up (1).',
+    cond: (b, u) => !b.find(u, 'offense_up'),
+    steps: [{ do: 'apply', effect: 'offense_up', duration: 1, to: 'self' }] },
+
+  // ======== PRANAV (Gaddis, Protector) ========
+  pranav_basic: { name: 'Elbow Check', target: 'enemy', anim: 'melee', energyGain: 1,
+    desc: '90% damage. 50% chance of Offense Down (1).',
+    steps: [{ do: 'damage', mult: 0.9 }, { do: 'apply', effect: 'offense_down', duration: 1, chance: 0.5 }] },
+  pranav_special: { name: 'Hold My Backpack', target: 'self', anim: 'support', cost: 2, cooldown: 3,
+    desc: 'Gain Taunt (2) and Defense Up (2). All allies gain Deflect (1).',
+    steps: [{ do: 'apply', effect: 'taunt', duration: 2 }, { do: 'apply', effect: 'defense_up', duration: 2 },
+            { do: 'apply', effect: 'deflect', duration: 1, to: 'all_allies' }] },
+  pranav_ult: { name: 'Unbreakable Lunch Tray', target: 'all_allies', anim: 'support', cost: 6,
+    desc: 'All allies gain Barrier (20% max HP), Defense Up (2) and Immunity (1).',
+    steps: [{ do: 'apply', effect: 'barrier', value: 0.2 }, { do: 'apply', effect: 'defense_up', duration: 2 },
+            { do: 'apply', effect: 'immunity', duration: 1 }] },
+  pranav_passive: { name: 'Hall Monitor', trigger: 'battleStart',
+    desc: 'Battle start: gain Taunt (1) and Barrier (15% max HP).',
+    steps: [{ do: 'apply', effect: 'taunt', duration: 1, to: 'self' }, { do: 'apply', effect: 'barrier', value: 0.15, to: 'self' }] },
+
+  // ======== AYAAN (Gaddis, Support) ========
+  ayaan_basic: { name: 'Water Bottle Toss', target: 'enemy', anim: 'ranged', energyGain: 1,
+    desc: '80% damage, then heal the most hurt ally for 6% max HP.',
+    steps: [{ do: 'damage', mult: 0.8 }, { do: 'heal', pct: 0.06, to: 'lowest_ally' }] },
+  ayaan_special: { name: 'Group Hug', target: 'all_allies', anim: 'support', cost: 2, cooldown: 2,
+    desc: 'Heal all allies 12% max HP and cleanse 1 debuff from each.',
+    steps: [{ do: 'heal', pct: 0.12 }, { do: 'cleanse', count: 1 }] },
+  ayaan_ult: { name: 'Pizza Party', target: 'all_allies', anim: 'support', cost: 6,
+    desc: 'Heal all allies 20%, grant Regeneration (2), Speed Up (2) and +15% turn meter.',
+    steps: [{ do: 'heal', pct: 0.2 }, { do: 'apply', effect: 'regen', duration: 2 },
+            { do: 'apply', effect: 'speed_up', duration: 2 }, { do: 'tm', amount: 0.15 }] },
+  ayaan_passive: { name: 'Team Mom', trigger: 'allyKO',
+    desc: 'When an ally is KO\'d: heal all allies 10% and cleanse 1 debuff.',
+    steps: [{ do: 'heal', pct: 0.1, to: 'all_allies' }, { do: 'cleanse', count: 1, to: 'all_allies' }] },
+
+  // ======== GADDIS RECRUIT (TODO placeholder, Brawler) ========
+  recruit_basic: { name: 'Wild Swing', target: 'enemy', anim: 'melee', energyGain: 1,
+    desc: '100% damage. 70% chance to apply Bleed (2).',
+    steps: [{ do: 'damage', mult: 1.0 }, { do: 'apply', effect: 'bleed', duration: 2, chance: 0.7 }] },
+  recruit_special: { name: 'Dog Pile', target: 'random', hits: 3, anim: 'melee', cost: 2, cooldown: 2,
+    desc: 'Hit 3 random enemies for 60% each. Every hit applies Bleed (2).',
+    steps: [{ do: 'damage', mult: 0.6 }, { do: 'apply', effect: 'bleed', duration: 2 }] },
+  recruit_ult: { name: 'Open Season', target: 'enemy', anim: 'melee', cost: 6,
+    desc: '200% damage, +35% per Bleed stack on the target. Applies Defense Down (2).',
+    steps: [{ do: 'damage', mult: 2.0, bonusPerStack: { effect: 'bleed', mult: 0.35 } },
+            { do: 'apply', effect: 'defense_down', duration: 2 }] },
+  recruit_passive: { name: 'Grudge', trigger: 'onHit', chance: 0.4,
+    desc: 'When hit, 40% chance to gain Offense Up (1).',
+    steps: [{ do: 'apply', effect: 'offense_up', duration: 1, to: 'self' }] },
+
+  // ======== ARHAM (Avagads, Blaster) ========
+  arham_basic: { name: 'Spitball Sniper', target: 'enemy', anim: 'ranged', energyGain: 1,
+    desc: '110% damage to one enemy.',
+    steps: [{ do: 'damage', mult: 1.1 }] },
+  arham_special: { name: 'Pop Quiz', target: 'enemy', anim: 'ranged', cost: 2, cooldown: 2,
+    desc: '170% damage and Defense Down (2).',
+    steps: [{ do: 'damage', mult: 1.7 }, { do: 'apply', effect: 'defense_down', duration: 2 }] },
+  arham_ult: { name: 'Final Boss Energy', target: 'all_enemies', anim: 'ranged', cost: 6,
+    desc: '120% damage to all enemies. 50% chance of Offense Down (1) on each.',
+    steps: [{ do: 'damage', mult: 1.2 }, { do: 'apply', effect: 'offense_down', duration: 1, chance: 0.5 }] },
+  arham_passive: { name: 'Tryhard', trigger: 'turnStart',
+    desc: 'On turn start, if any enemy is under 35% HP, gain Offense Up (1).',
+    cond: (b, u) => b.enemies(u).some(e => e.hp / e.maxHp < 0.35),
+    steps: [{ do: 'apply', effect: 'offense_up', duration: 1, to: 'self' }] },
+
+  // ======== KUNSH (Avagads, Controller) ========
+  kunsh_basic: { name: 'Pocket Sand', target: 'enemy', anim: 'ranged', energyGain: 1,
+    desc: '90% damage. 40% chance to Blind (1).',
+    steps: [{ do: 'damage', mult: 0.9 }, { do: 'apply', effect: 'blind', duration: 1, chance: 0.4 }] },
+  kunsh_special: { name: 'Big Yawn', target: 'all_enemies', anim: 'support', cost: 2, cooldown: 2,
+    desc: '45% damage to all enemies, Slow (2) and -20% turn meter.',
+    steps: [{ do: 'damage', mult: 0.45 }, { do: 'apply', effect: 'slow', duration: 2 }, { do: 'tm', amount: -0.2 }] },
+  kunsh_ult: { name: 'Nap Time', target: 'enemy', anim: 'melee', cost: 6,
+    desc: '150% damage, Stun (1) and -40% turn meter.',
+    steps: [{ do: 'damage', mult: 1.5 }, { do: 'apply', effect: 'stun', duration: 1 }, { do: 'tm', amount: -0.4 }] },
+  kunsh_passive: { name: 'Sleep Paralysis', trigger: 'onHit', chance: 0.25,
+    desc: 'When hit, 25% chance to Slow the attacker (1).',
+    steps: [{ do: 'apply', effect: 'slow', duration: 1, to: 'attacker' }] },
+
+  // ======== VAIBHAV (Avagads, Protector) ========
+  vaibhav_basic: { name: 'Shoulder Bump', target: 'enemy', anim: 'melee', energyGain: 1,
+    desc: '90% damage. 50% chance of Offense Down (1).',
+    steps: [{ do: 'damage', mult: 0.9 }, { do: 'apply', effect: 'offense_down', duration: 1, chance: 0.5 }] },
+  vaibhav_special: { name: 'I Got This', target: 'self', anim: 'support', cost: 2, cooldown: 3,
+    desc: 'Gain Taunt (2), Defense Up (2) and Barrier (15% max HP).',
+    steps: [{ do: 'apply', effect: 'taunt', duration: 2 }, { do: 'apply', effect: 'defense_up', duration: 2 },
+            { do: 'apply', effect: 'barrier', value: 0.15 }] },
+  vaibhav_ult: { name: 'Human Shield Wall', target: 'all_allies', anim: 'support', cost: 6,
+    desc: 'All allies gain Defense Up (2) and Deflect (1). Self gains Taunt (2) and Immunity (2).',
+    steps: [{ do: 'apply', effect: 'defense_up', duration: 2 }, { do: 'apply', effect: 'deflect', duration: 1 },
+            { do: 'apply', effect: 'taunt', duration: 2, to: 'self' }, { do: 'apply', effect: 'immunity', duration: 2, to: 'self' }] },
+  vaibhav_passive: { name: 'Not On My Watch', trigger: 'allyKO',
+    desc: 'When an ally is KO\'d: gain Taunt (2) and Defense Up (2).',
+    steps: [{ do: 'apply', effect: 'taunt', duration: 2, to: 'self' }, { do: 'apply', effect: 'defense_up', duration: 2, to: 'self' }] },
+
+  // ======== KUSH (Avagads, Brawler) ========
+  kush_basic: { name: 'Knuckle Sandwich', target: 'enemy', anim: 'melee', energyGain: 1,
+    desc: '100% damage. 70% chance to apply Bleed (2).',
+    steps: [{ do: 'damage', mult: 1.0 }, { do: 'apply', effect: 'bleed', duration: 2, chance: 0.7 }] },
+  kush_special: { name: 'Combo Breaker', target: 'enemy', anim: 'melee', cost: 2, cooldown: 2,
+    desc: 'Two hits of 80%, then 2 stacks of Bleed (2).',
+    steps: [{ do: 'damage', mult: 0.8, hits: 2 }, { do: 'apply', effect: 'bleed', duration: 2, stacks: 2 }] },
+  kush_ult: { name: 'Rage Quit', target: 'enemy', anim: 'melee', cost: 6,
+    desc: '200% damage, +40% per Bleed stack, then consumes the Bleed. Gain Speed Up (2).',
+    steps: [{ do: 'damage', mult: 2.0, bonusPerStack: { effect: 'bleed', mult: 0.4 } }, { do: 'clear', effect: 'bleed' },
+            { do: 'apply', effect: 'speed_up', duration: 2, to: 'self' }] },
+  kush_passive: { name: 'Revenge Arc', trigger: 'allyKO',
+    desc: 'When an ally is KO\'d: gain Offense Up (2), Speed Up (2) and +30% turn meter.',
+    steps: [{ do: 'apply', effect: 'offense_up', duration: 2, to: 'self' }, { do: 'apply', effect: 'speed_up', duration: 2, to: 'self' },
+            { do: 'tm', amount: 0.3, to: 'self' }] },
+
+  // ======== RITWIK (Avagads, Support) ========
+  ritwik_basic: { name: 'Pep Talk Slap', target: 'enemy', anim: 'melee', energyGain: 1,
+    desc: '80% damage. The most hurt ally gains +10% turn meter.',
+    steps: [{ do: 'damage', mult: 0.8 }, { do: 'tm', amount: 0.1, to: 'lowest_ally' }] },
+  ritwik_special: { name: 'Hype Juice', target: 'ally', anim: 'support', cost: 2, cooldown: 2,
+    desc: 'One ally: heal 18%, cleanse all debuffs, Offense Up (2), +25% turn meter.',
+    steps: [{ do: 'heal', pct: 0.18 }, { do: 'cleanse', count: 99 }, { do: 'apply', effect: 'offense_up', duration: 2 },
+            { do: 'tm', amount: 0.25 }] },
+  ritwik_ult: { name: 'Snack Run', target: 'all_allies', anim: 'support', cost: 6,
+    desc: 'All allies: heal 18%, Regeneration (2), Barrier (10% max HP), +1 energy.',
+    steps: [{ do: 'heal', pct: 0.18 }, { do: 'apply', effect: 'regen', duration: 2 },
+            { do: 'apply', effect: 'barrier', value: 0.1 }, { do: 'energy', amount: 1 }] },
+  ritwik_passive: { name: 'Snack Stash', trigger: 'turnStart',
+    desc: 'On turn start, heal the most hurt ally for 4% max HP.',
+    steps: [{ do: 'heal', pct: 0.04, to: 'lowest_ally' }] },
+
+  // ======== NAMISH (Avagads, Controller) ========
+  namish_basic: { name: 'Wet Willy', target: 'enemy', anim: 'melee', energyGain: 1,
+    desc: '90% damage. 50% chance to Slow (1).',
+    steps: [{ do: 'damage', mult: 0.9 }, { do: 'apply', effect: 'slow', duration: 1, chance: 0.5 }] },
+  namish_special: { name: 'Group Project', target: 'random', hits: 3, anim: 'ranged', cost: 2, cooldown: 2,
+    desc: '3 random hits of 60%. Each has a 50% chance of Ability Block (1).',
+    steps: [{ do: 'damage', mult: 0.6 }, { do: 'apply', effect: 'ability_block', duration: 1, chance: 0.5 }] },
+  namish_ult: { name: 'Fire Drill', target: 'all_enemies', anim: 'ranged', cost: 6,
+    desc: '90% damage to all enemies, remove 1 buff, -30% turn meter, 60% chance of Ability Block (1).',
+    steps: [{ do: 'damage', mult: 0.9 }, { do: 'dispel', count: 1 }, { do: 'tm', amount: -0.3 },
+            { do: 'apply', effect: 'ability_block', duration: 1, chance: 0.6 }] },
+  namish_passive: { name: 'Accidental Elbow', trigger: 'onHit', chance: 0.2,
+    desc: 'When hit, 20% chance to Blind the attacker (1).',
+    steps: [{ do: 'apply', effect: 'blind', duration: 1, to: 'attacker' }] },
+};
+
+// ------------------------------------------------------------ CHARACTERS ----
+// stats: hp, damage, armor, focus, resist, speed, crit (0-1), critDmg (x), barrier (starting shield)
+const CHARACTERS = {
+  // ======================= GADDIS =======================
+  dhruv: { name: 'Dhruv', faction: 'gaddis', role: 'Blaster',
+    // TODO: describe character (real look, personality, signature moves)
+    bio: 'Placeholder: talks big, shoots first.',
+    model: { type: 'capsule', accent: '#ffd447', height: 1.0, width: 0.95, head: 1.0 },
+    stats: { hp: 3700, damage: 540, armor: 180, focus: 210, resist: 130, speed: 116, crit: 0.25, critDmg: 1.6, barrier: 0 },
+    abilities: { basic: 'dhruv_basic', special: 'dhruv_special', ultimate: 'dhruv_ult', passive: 'dhruv_passive' } },
+  pranav: { name: 'Pranav', faction: 'gaddis', role: 'Protector',
+    // TODO: describe character
+    bio: 'Placeholder: stands in front, complains about it.',
+    model: { type: 'capsule', accent: '#e8e8e8', height: 1.08, width: 1.25, head: 1.0 },
+    stats: { hp: 5400, damage: 310, armor: 440, focus: 140, resist: 260, speed: 96, crit: 0.1, critDmg: 1.5, barrier: 0 },
+    abilities: { basic: 'pranav_basic', special: 'pranav_special', ultimate: 'pranav_ult', passive: 'pranav_passive' } },
+  ayaan: { name: 'Ayaan', faction: 'gaddis', role: 'Support',
+    // TODO: describe character
+    bio: 'Placeholder: brought snacks for everyone.',
+    model: { type: 'capsule', accent: '#6fe39a', height: 0.95, width: 0.95, head: 1.05 },
+    stats: { hp: 4200, damage: 340, armor: 230, focus: 170, resist: 230, speed: 122, crit: 0.12, critDmg: 1.5, barrier: 0 },
+    abilities: { basic: 'ayaan_basic', special: 'ayaan_special', ultimate: 'ayaan_ult', passive: 'ayaan_passive' } },
+  gaddis_recruit: { name: 'Recruit', faction: 'gaddis', role: 'Brawler', todo: true,
+    // TODO: 4th Gaddis fighter slot — no member named yet. Replace name, look, stats and kit.
+    bio: 'TODO: empty Gaddis slot, stand-in so a full team of 4 can play.',
+    model: { type: 'capsule', accent: '#9a9a9a', height: 1.0, width: 1.05, head: 0.95 },
+    stats: { hp: 4500, damage: 450, armor: 270, focus: 160, resist: 160, speed: 110, crit: 0.2, critDmg: 1.5, barrier: 0 },
+    abilities: { basic: 'recruit_basic', special: 'recruit_special', ultimate: 'recruit_ult', passive: 'recruit_passive' } },
+
+  // ======================= AVAGADS =======================
+  arham: { name: 'Arham', faction: 'avagads', role: 'Blaster',
+    // TODO: describe character
+    bio: 'Placeholder: never misses, never lets you forget it.',
+    model: { type: 'capsule', accent: '#ff4d6d', height: 1.02, width: 0.92, head: 1.0 },
+    stats: { hp: 3700, damage: 560, armor: 170, focus: 190, resist: 130, speed: 114, crit: 0.25, critDmg: 1.6, barrier: 0 },
+    abilities: { basic: 'arham_basic', special: 'arham_special', ultimate: 'arham_ult', passive: 'arham_passive' } },
+  kunsh: { name: 'Kunsh', faction: 'avagads', role: 'Controller',
+    // TODO: describe character
+    bio: 'Placeholder: makes everyone sleepy. Mostly on purpose.',
+    model: { type: 'capsule', accent: '#b98bff', height: 0.98, width: 1.0, head: 1.05 },
+    stats: { hp: 3900, damage: 420, armor: 220, focus: 300, resist: 190, speed: 126, crit: 0.15, critDmg: 1.5, barrier: 0 },
+    abilities: { basic: 'kunsh_basic', special: 'kunsh_special', ultimate: 'kunsh_ult', passive: 'kunsh_passive' } },
+  vaibhav: { name: 'Vaibhav', faction: 'avagads', role: 'Protector',
+    // TODO: describe character
+    bio: 'Placeholder: a wall with opinions.',
+    model: { type: 'capsule', accent: '#3a3a3a', height: 1.1, width: 1.3, head: 1.0 },
+    stats: { hp: 5600, damage: 300, armor: 420, focus: 130, resist: 250, speed: 95, crit: 0.1, critDmg: 1.5, barrier: 500 },
+    abilities: { basic: 'vaibhav_basic', special: 'vaibhav_special', ultimate: 'vaibhav_ult', passive: 'vaibhav_passive' } },
+  kush: { name: 'Kush', faction: 'avagads', role: 'Brawler',
+    // TODO: describe character
+    bio: 'Placeholder: hits first, asks never.',
+    model: { type: 'capsule', accent: '#e23b3b', height: 1.0, width: 1.1, head: 0.95 },
+    stats: { hp: 4700, damage: 500, armor: 260, focus: 150, resist: 150, speed: 108, crit: 0.2, critDmg: 1.5, barrier: 0 },
+    abilities: { basic: 'kush_basic', special: 'kush_special', ultimate: 'kush_ult', passive: 'kush_passive' } },
+  ritwik: { name: 'Ritwik', faction: 'avagads', role: 'Support',
+    // TODO: describe character
+    bio: 'Placeholder: motivational speaker, physical edition.',
+    model: { type: 'capsule', accent: '#4fd1c5', height: 0.96, width: 0.95, head: 1.0 },
+    stats: { hp: 4000, damage: 320, armor: 220, focus: 160, resist: 220, speed: 120, crit: 0.1, critDmg: 1.5, barrier: 0 },
+    abilities: { basic: 'ritwik_basic', special: 'ritwik_special', ultimate: 'ritwik_ult', passive: 'ritwik_passive' } },
+  namish: { name: 'Namish', faction: 'avagads', role: 'Controller',
+    // TODO: describe character
+    bio: 'Placeholder: chaos with a group-project grade.',
+    model: { type: 'capsule', accent: '#ffe066', height: 0.94, width: 1.0, head: 1.08 },
+    stats: { hp: 4100, damage: 430, armor: 210, focus: 280, resist: 200, speed: 124, crit: 0.15, critDmg: 1.5, barrier: 0 },
+    abilities: { basic: 'namish_basic', special: 'namish_special', ultimate: 'namish_ult', passive: 'namish_passive' } },
+};
+
+/* =============================================================================
+   2. UTILS
+   ============================================================================= */
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const SLOTS = ['basic', 'special', 'ultimate'];
+const SLOT_LABEL = { basic: 'Basic', special: 'Special', ultimate: 'Ultimate', passive: 'Passive' };
+const TARGET_LABEL = { enemy: 'Single enemy', splash: 'Enemy + adjacent', all_enemies: 'All enemies', random: 'Random enemies',
+  ally: 'Single ally', all_allies: 'All allies', self: 'Self' };
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function shuffle(a, r = Math.random) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const rosterOf = f => Object.keys(CHARACTERS).filter(id => CHARACTERS[id].faction === f);
+const otherFaction = f => Object.keys(FACTIONS).find(k => k !== f);
+// localStorage can throw (sandboxed frames, private mode): every access is guarded.
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('btcw.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('btcw.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  del(k) { try { localStorage.removeItem('btcw.' + k); } catch (e) { /* ignore */ } },
+};
+
+/* =============================================================================
+   3. ENGINE  (pure logic, no DOM; it pushes events that the renderer plays back)
+   ============================================================================= */
+let UID = 0;
+class Battle {
+  constructor(idsA, idsB, opt = {}) {
+    this.rng = opt.rng || Math.random;
+    this.events = [];          // queue consumed by the renderer (or discarded in sims)
+    this.queue = [];           // pending passive triggers
+    this.turn = 0;
+    this.winner = null;        // 0 = player team, 1 = enemy team, -1 = draw
+    this.current = null;
+    this.teamEnergy = [CONFIG.TEAM_ENERGY_START, CONFIG.TEAM_ENERGY_START];
+    this.teams = [idsA.map((id, i) => this.makeUnit(id, 0, i)), idsB.map((id, i) => this.makeUnit(id, 1, i))];
+    this.units = this.teams.flat();
+    for (const u of this.units) u.tm = this.rng() * CONFIG.START_TM_MAX * CONFIG.TURN_METER_MAX;
+  }
+  makeUnit(id, team, slot) {
+    const c = CHARACTERS[id];
+    if (!c) throw new Error('Unknown character: ' + id);
+    const u = { uid: ++UID, id, team, slot, name: c.name, faction: c.faction, role: c.role,
+      base: Object.assign({ hp: 4000, damage: 400, armor: 200, focus: 150, resist: 150, speed: 110, crit: 0.1, critDmg: 1.5, barrier: 0 }, c.stats),
+      abilities: c.abilities, effects: [], alive: true, tm: 0, energy: CONFIG.ENERGY_START, cds: { special: 0, ultimate: 0 },
+      stats: { dealt: 0, healed: 0, taken: 0, kos: 0 } };
+    u.maxHp = u.hp = u.base.hp;
+    u.barrier = u.base.barrier || 0;
+    if (u.barrier > 0) u.effects.push({ id: 'barrier', dur: 0, stacks: 1 });
+    return u;
+  }
+
+  // ---------- events / helpers ----------
+  emit(ev) { this.events.push(ev); }
+  log(text, cls) { this.emit({ t: 'log', text, cls }); }
+  snap(u) { return u.effects.map(e => ({ id: e.id, dur: e.dur, stacks: e.stacks })); }
+  ability(u, slot) { return ABILITIES[u.abilities[slot]]; }
+  allies(u) { return this.teams[u.team].filter(x => x.alive); }
+  enemies(u) { return this.teams[1 - u.team].filter(x => x.alive); }
+  adjacent(u) { return this.teams[u.team].filter(x => x.alive && Math.abs(x.slot - u.slot) === 1); }
+  pick(arr) { return arr[Math.floor(this.rng() * arr.length)]; }
+  find(u, id) { return u.effects.find(e => e.id === id); }
+  has(u, flag) { return u.effects.some(e => EFFECTS[e.id].flags && EFFECTS[e.id].flags[flag]); }
+  mod(u, key) {
+    let m = 0;
+    for (const e of u.effects) { const d = EFFECTS[e.id]; if (d.mods && d.mods[key]) m += d.mods[key]; }
+    return m;
+  }
+  stat(u, key) { return u.base[key] * Math.max(0.1, 1 + this.mod(u, key)); }
+  takenMult(u) { return Math.max(0.1, 1 + this.mod(u, 'damageTaken')); }
+
+  // ---------- energy (CONFIG.ENERGY_MODE toggles per-fighter vs shared pool) ----------
+  shared() { return CONFIG.ENERGY_MODE === 'team_shared'; }
+  energy(u) { return this.shared() ? this.teamEnergy[u.team] : u.energy; }
+  energyMax() { return this.shared() ? CONFIG.TEAM_ENERGY_MAX : CONFIG.ENERGY_MAX; }
+  addEnergy(u, n) {
+    if (this.shared()) this.teamEnergy[u.team] = clamp(this.teamEnergy[u.team] + n, 0, CONFIG.TEAM_ENERGY_MAX);
+    else u.energy = clamp(u.energy + n, 0, CONFIG.ENERGY_MAX);
+  }
+
+  // ---------- flow ----------
+  start() {
+    this.log('The brawl in Brown Town begins.', 'sys');
+    for (const u of this.units) this.queue.push({ type: 'battleStart', unit: u, data: {} });
+    this.flush();
+  }
+
+  // Turn meter: every fighter fills by Speed; whoever reaches TURN_METER_MAX first acts.
+  nextActor() {
+    const MAX = CONFIG.TURN_METER_MAX, live = this.units.filter(u => u.alive);
+    let best = null, bt = Infinity, bs = 0;
+    for (const u of live) {
+      const s = this.stat(u, 'speed'), t = Math.max(0, (MAX - u.tm) / s);
+      if (t < bt - 1e-9 || (Math.abs(t - bt) < 1e-9 && s > bs)) { best = u; bt = t; bs = s; }
+    }
+    for (const u of live) u.tm = Math.min(MAX, u.tm + this.stat(u, 'speed') * bt);
+    best.tm = MAX;
+    return best;
+  }
+  // Same simulation without touching real state (for the turn-order bar).
+  predictOrder(n) {
+    const MAX = CONFIG.TURN_METER_MAX;
+    const sim = this.units.filter(u => u.alive).map(u => ({ u, tm: u === this.current ? 0 : u.tm, s: this.stat(u, 'speed') }));
+    const out = [];
+    if (!sim.length) return out;
+    for (let k = 0; k < n; k++) {
+      let best = null, bt = Infinity;
+      for (const x of sim) { const t = Math.max(0, (MAX - x.tm) / x.s); if (t < bt - 1e-9 || (Math.abs(t - bt) < 1e-9 && x.s > best.s)) { bt = t; best = x; } }
+      for (const x of sim) x.tm += x.s * bt;
+      best.tm = 0; out.push(best.u);
+    }
+    return out;
+  }
+
+  startTurn(u) {
+    this.turn++; this.current = u; u.tm = 0;
+    for (const k in u.cds) if (u.cds[k] > 0) u.cds[k]--;
+    this.addEnergy(u, CONFIG.ENERGY_PER_TURN);
+    this.emit({ t: 'turn', unit: u, turn: this.turn });
+    for (const e of u.effects.slice()) {                   // effect ticks (Bleed, Regeneration...)
+      const d = EFFECTS[e.id];
+      if (d.onTurnStart && u.effects.includes(e)) d.onTurnStart(this, u, e);
+      if (!u.alive) break;
+    }
+    if (u.alive) this.queue.push({ type: 'turnStart', unit: u, data: {} });
+    this.flush();
+    if (!u.alive || this.winner != null) return { canAct: false };
+    if (this.has(u, 'stun')) {
+      this.emit({ t: 'text', unit: u, text: 'STUNNED', color: '#ffcf6e' });
+      this.log(`${u.name} is stunned and loses the turn.`, u.team ? 'e' : 'p');
+      return { canAct: false };
+    }
+    return { canAct: true };
+  }
+
+  endTurn(u) {
+    if (u.alive) {
+      for (const e of u.effects.slice()) {
+        if (EFFECTS[e.id].permanent) continue;
+        if (e.fresh) { e.fresh = false; continue; }      // applied during this very turn: keep full duration
+        if (--e.dur <= 0) this.removeEffect(u, e, true);
+      }
+      this.emit({ t: 'fx', unit: u, fx: this.snap(u) });
+    }
+    this.current = null;
+    if (this.winner == null && this.turn >= CONFIG.MAX_TURNS) {
+      const pct = t => this.teams[t].reduce((s, x) => s + x.hp / x.maxHp, 0) / this.teams[t].length;
+      const a = pct(0), b = pct(1);
+      this.winner = a === b ? -1 : (a > b ? 0 : 1);
+      this.log('Time is up. Judges decide on remaining health.', 'sys');
+    }
+  }
+
+  // ---------- abilities ----------
+  whyNot(u, slot) {
+    const ab = this.ability(u, slot);
+    if (!ab) return 'none';
+    if (slot !== 'basic' && this.has(u, 'abilityBlock')) return 'Ability Blocked';
+    if ((u.cds[slot] || 0) > 0) return `Cooldown ${u.cds[slot]}`;
+    if ((ab.cost || 0) > this.energy(u)) return 'Not enough energy';
+    return '';
+  }
+  canUse(u, slot) { return !this.whyNot(u, slot); }
+  needsChoice(ab) { return ab.target === 'enemy' || ab.target === 'splash' || ab.target === 'ally'; }
+  validTargets(u, slot) {
+    const ab = this.ability(u, slot), foes = this.enemies(u);
+    switch (ab.target) {
+      case 'enemy': case 'splash': { const t = foes.filter(f => this.has(f, 'taunt')); return t.length ? t : foes; } // Taunt
+      case 'all_enemies': case 'random': return foes;
+      case 'ally': case 'all_allies': return this.allies(u);
+      case 'self': return [u];
+    }
+    return [];
+  }
+
+  useAbility(u, slot, chosen) {
+    const ab = this.ability(u, slot);
+    const valid = this.validTargets(u, slot);
+    if (!valid.includes(chosen)) chosen = valid[0];
+    if (!chosen) return;
+    this.addEnergy(u, -(ab.cost || 0));
+    if (ab.cooldown) u.cds[slot] = ab.cooldown + 1; // +1 because it ticks down at the start of the next turn
+    let targets;
+    switch (ab.target) {
+      case 'all_enemies': targets = this.enemies(u); break;
+      case 'all_allies': targets = this.allies(u); break;
+      case 'self': targets = [u]; break;
+      case 'random': targets = Array.from({ length: ab.hits || 3 }, () => this.pick(this.enemies(u))); break;
+      default: targets = [chosen];
+    }
+    const deals = ab.steps.some(s => s.do === 'damage');
+    const ctx = { ab, targets, primary: chosen, missed: new Set(), hit: new Set(), dmg: new Map(), notes: [],
+      blind: deals && this.has(u, 'blind'), isPassive: false };
+    const fxTargets = ab.target === 'splash' ? [chosen, ...this.adjacent(chosen)] : [...new Set(targets)];
+    this.emit({ t: 'act', unit: u, slot, ab, targets: fxTargets, style: ab.anim || 'melee' });
+    this.runSteps(u, ab.steps, ctx);
+    if (ctx.blind) { const b = this.find(u, 'blind'); if (b) this.removeEffect(u, b); }
+    if (ab.energyGain) this.addEnergy(u, ab.energyGain);
+    // battle log summary
+    const parts = [...ctx.dmg].map(([t, d]) => `${t.name} -${d.n}${d.crit ? ' (crit)' : ''}`);
+    if (ctx.blind) parts.push('missed, blinded');
+    this.log(`${u.name}: ${ab.name}${parts.length ? ' — ' + parts.join(', ') : ''}${ctx.notes.length ? '. ' + ctx.notes.join(', ') : ''}`, u.team ? 'e' : 'p');
+    for (const t of ctx.hit) if (t.alive && t.team !== u.team) this.queue.push({ type: 'onHit', unit: t, data: { attacker: u } });
+    this.flush();
+  }
+
+  resolveTo(user, to, ctx) {
+    switch (to || 'targets') {
+      case 'targets': return [...new Set(ctx.targets)].filter(t => t.alive && !ctx.missed.has(t));
+      case 'primary': return ctx.primary && ctx.primary.alive && !ctx.missed.has(ctx.primary) ? [ctx.primary] : [];
+      case 'self': return user.alive ? [user] : [];
+      case 'adjacent': return ctx.primary ? this.adjacent(ctx.primary) : [];
+      case 'all_allies': return this.allies(user);
+      case 'all_enemies': return this.enemies(user);
+      case 'lowest_ally': { const a = this.allies(user); return a.length ? [a.reduce((m, x) => x.hp / x.maxHp < m.hp / m.maxHp ? x : m)] : []; }
+      case 'attacker': return ctx.attacker && ctx.attacker.alive ? [ctx.attacker] : [];
+      case 'random_enemy': { const e = this.enemies(user); return e.length ? [this.pick(e)] : []; }
+    }
+    return [];
+  }
+
+  runSteps(user, steps, ctx) {
+    for (const step of steps) {
+      if (step.do === 'damage') { this.damageStep(user, step, ctx); continue; }
+      // 'targets' for apply-type steps: every listed target (duplicates count for random multi-hits)
+      let tg = (!step.to || step.to === 'targets') ? ctx.targets.filter(t => t.alive && !ctx.missed.has(t)) : this.resolveTo(user, step.to, ctx);
+      if (step.do !== 'apply' || !EFFECTS[step.effect] || !EFFECTS[step.effect].stackable) tg = [...new Set(tg)];
+      for (const t of tg) {
+        if (step.chance != null && this.rng() > step.chance) continue;
+        switch (step.do) {
+          case 'apply': if (this.addEffect(user, t, step.effect, step) && ctx.notes.length < 6) ctx.notes.push(`${EFFECTS[step.effect].name} on ${t === user ? 'self' : t.name}`); break;
+          case 'heal': this.heal(t, t.maxHp * step.pct, null, user); break;
+          case 'cleanse': this.strip(t, 'debuff', step.count || 1); break;
+          case 'dispel': this.strip(t, 'buff', step.count || 1); break;
+          case 'tm': this.changeTM(t, step.amount); break;
+          case 'energy': this.addEnergy(t, step.amount); this.emit({ t: 'text', unit: t, text: `+${step.amount} energy`, color: '#8ff0ff' }); break;
+          case 'clear': { const e = this.find(t, step.effect); if (e) this.removeEffect(t, e); break; }
+          default: console.warn('Unknown step', step);
+        }
+      }
+    }
+  }
+
+  damageStep(user, step, ctx) {
+    const list = (!step.to || step.to === 'targets') ? ctx.targets : this.resolveTo(user, step.to, ctx);
+    for (let i = 0; i < list.length; i++) {
+      let t = list[i];
+      if (!t.alive) {                                       // random hits re-roll onto a living enemy
+        if (ctx.ab && ctx.ab.target === 'random') { const al = this.enemies(user); if (!al.length) return; t = list[i] = this.pick(al); }
+        else continue;
+      }
+      if (ctx.blind) { ctx.missed.add(t); this.emit({ t: 'text', unit: t, text: 'MISS', color: '#cfcfcf' }); continue; }
+      for (let h = 0; h < (step.hits || 1) && t.alive; h++) {
+        let m = step.mult;
+        if (step.bonusPerStack) { const e = this.find(t, step.bonusPerStack.effect); if (e) m += e.stacks * step.bonusPerStack.mult; }
+        this.attack(user, t, m, step, ctx);
+      }
+      if (step.splash && t === ctx.primary) for (const a of this.adjacent(t)) this.attack(user, a, step.mult * step.splash, step, ctx);
+    }
+  }
+
+  /* ----- DAMAGE FORMULA ---------------------------------------------------
+     1. raw      = attacker Damage x ability multiplier x GLOBAL_DAMAGE  (Offense Up/Down change Damage)
+     2. armor    = target Armor x (1 - pierce)
+        mitig.   = armor / (armor + ARMOR_K)      e.g. 300 armor -> 23% less damage
+     3. crit     = roll < Crit Chance  ->  x Crit Damage
+     4. taken    = x (1 + damageTaken mods)                       (Defense Up/Down)
+     5. deflect  = x 0.5 and the Deflect is used up
+     6. variance = x (1 +/- DAMAGE_VARIANCE)
+     7. Barrier soaks damage before HP.
+     ----------------------------------------------------------------------- */
+  attack(user, t, mult, step, ctx) {
+    let dmg = this.stat(user, 'damage') * mult * CONFIG.GLOBAL_DAMAGE;
+    const armor = this.stat(t, 'armor') * (1 - (step.pierce || 0));
+    dmg *= 1 - armor / (armor + CONFIG.ARMOR_K);
+    const crit = this.rng() < this.stat(user, 'crit');
+    if (crit) dmg *= this.stat(user, 'critDmg');
+    dmg *= this.takenMult(t);
+    const defl = this.find(t, 'deflect');
+    if (defl) { dmg *= 1 - (EFFECTS.deflect.reduce || 0.5); this.removeEffect(t, defl); this.emit({ t: 'text', unit: t, text: 'DEFLECT', color: '#9fe7ff' }); }
+    dmg *= 1 + (this.rng() * 2 - 1) * CONFIG.DAMAGE_VARIANCE;
+    dmg = Math.max(1, Math.round(dmg));
+    this.damageUnit(t, dmg, { crit, source: user });
+    ctx.hit.add(t);
+    const rec = ctx.dmg.get(t) || { n: 0, crit: false };
+    rec.n += dmg; rec.crit = rec.crit || crit; ctx.dmg.set(t, rec);
+  }
+
+  damageUnit(t, amount, o = {}) {
+    if (!t.alive) return;
+    let absorbed = 0;
+    if (!o.ignoreBarrier && t.barrier > 0) {
+      absorbed = Math.min(t.barrier, amount); t.barrier -= absorbed; amount -= absorbed;
+      if (t.barrier <= 0) { t.barrier = 0; const b = this.find(t, 'barrier'); if (b) this.removeEffect(t, b); }
+    }
+    amount = Math.min(amount, t.hp);
+    t.hp -= amount;
+    t.stats.taken += amount + absorbed;
+    if (o.source) o.source.stats.dealt += amount + absorbed;
+    this.emit({ t: 'dmg', unit: t, amount, absorbed, crit: !!o.crit, hp: t.hp, barrier: t.barrier, kind: o.kind || 'hit' });
+    if (t.hp <= 0) this.ko(t, o.source);
+  }
+  // Damage that skips armor, crits and barrier (used by Bleed).
+  trueDamage(t, amount, label) {
+    this.damageUnit(t, Math.max(1, Math.round(amount)), { ignoreBarrier: true, kind: 'dot' });
+    if (label) this.log(`${t.name} takes ${Math.round(amount)} from ${label}.`, 'sys');
+  }
+
+  heal(t, amount, label, source) {
+    if (!t.alive) return 0;
+    if (this.has(t, 'healBlock')) { this.emit({ t: 'text', unit: t, text: 'HEAL BLOCKED', color: '#ff8b7a' }); return 0; }
+    amount = Math.round(Math.min(amount, t.maxHp - t.hp));
+    if (amount <= 0) return 0;
+    t.hp += amount;
+    if (source) source.stats.healed += amount;
+    this.emit({ t: 'heal', unit: t, amount, hp: t.hp });
+    return amount;
+  }
+
+  changeTM(t, amount) {
+    if (!t.alive) return;
+    t.tm = clamp(t.tm + amount * CONFIG.TURN_METER_MAX, 0, CONFIG.TURN_METER_MAX);
+    this.emit({ t: 'text', unit: t, text: `${amount > 0 ? '+' : '-'}${Math.round(Math.abs(amount) * 100)}% TM`, color: amount > 0 ? '#8ff0ff' : '#c49bff' });
+  }
+
+  ko(t, killer) {
+    t.alive = false; t.hp = 0; t.barrier = 0; t.tm = 0; t.effects = [];
+    if (killer) killer.stats.kos++;
+    this.emit({ t: 'ko', unit: t });
+    this.log(`${t.name} is knocked out${killer ? ' by ' + killer.name : ''}.`, 'ko');
+    for (const a of this.allies(t)) this.queue.push({ type: 'allyKO', unit: a, data: { fallen: t } });
+    if (!this.teams[0].some(x => x.alive)) this.winner = 1;
+    else if (!this.teams[1].some(x => x.alive)) this.winner = 0;
+  }
+
+  // ---------- status effects ----------
+  addEffect(source, t, id, step = {}) {
+    const def = EFFECTS[id];
+    if (!def) { console.warn('Unknown effect', id); return false; }
+    if (!t.alive) return false;
+    if (def.kind === 'debuff') {
+      if (this.has(t, 'immune')) { this.emit({ t: 'text', unit: t, text: 'IMMUNE', color: '#ffe08a' }); return false; }
+      if (source && source.team !== t.team) {
+        /* ----- DEBUFF CHECK: Focus vs Resistance ---------------------------
+           Focus >= Resistance  -> always lands.
+           otherwise chance = 1 - (Resistance - Focus) / RESIST_SCALE  (min MIN_DEBUFF_CHANCE)
+           ------------------------------------------------------------------ */
+        const f = this.stat(source, 'focus'), r = this.stat(t, 'resist');
+        const p = f >= r ? 1 : Math.max(CONFIG.MIN_DEBUFF_CHANCE, 1 - (r - f) / CONFIG.RESIST_SCALE);
+        if (this.rng() > p) { this.emit({ t: 'text', unit: t, text: 'RESISTED', color: '#e0e0e0' }); return false; }
+      }
+    }
+    const dur = step.duration != null ? step.duration : (def.duration || 1);
+    let e = this.find(t, id);
+    if (e) {
+      if (def.stackable) e.stacks = Math.min(def.maxStacks || 99, e.stacks + (step.stacks || 1));
+      if (!def.permanent) e.dur = Math.max(e.dur, dur);
+    } else {
+      e = { id, dur: def.permanent ? 0 : dur, stacks: def.stackable ? Math.min(def.maxStacks || 99, step.stacks || 1) : 1 };
+      t.effects.push(e);
+    }
+    e.fresh = this.current === t;
+    if (def.onApply) def.onApply(this, t, e, step);
+    this.emit({ t: 'fx', unit: t, id, op: 'add', fx: this.snap(t), barrier: t.barrier });
+    return true;
+  }
+  removeEffect(t, e, expired) {
+    const i = t.effects.indexOf(e);
+    if (i < 0) return;
+    t.effects.splice(i, 1);
+    const def = EFFECTS[e.id];
+    if (def.onRemove) def.onRemove(this, t, e);
+    this.emit({ t: 'fx', unit: t, id: e.id, op: expired ? 'expire' : 'remove', fx: this.snap(t), barrier: t.barrier });
+  }
+  strip(t, kind, n) {
+    let k = 0;
+    for (const e of t.effects.slice().reverse()) {
+      if (k >= n) break;
+      if (EFFECTS[e.id].kind === kind) { this.removeEffect(t, e); k++; }
+    }
+    if (k) this.emit({ t: 'text', unit: t, text: kind === 'debuff' ? 'CLEANSED' : 'DISPELLED', color: kind === 'debuff' ? '#9cf5b5' : '#ff9d7a' });
+  }
+
+  // ---------- passives ----------
+  flush() {
+    let guard = 0;
+    while (this.queue.length && guard++ < 60) this.runPassive(this.queue.shift());
+    this.queue.length = 0;
+  }
+  runPassive({ type, unit, data }) {
+    if (!unit.alive || this.winner != null) return;
+    const ab = ABILITIES[unit.abilities.passive];
+    if (!ab || ab.trigger !== type) return;
+    if (ab.cond && !ab.cond(this, unit, data)) return;
+    if (ab.chance != null && this.rng() > ab.chance) return;
+    this.emit({ t: 'passive', unit, name: ab.name });
+    const ctx = { ab, targets: [unit], primary: data.attacker || unit, attacker: data.attacker, missed: new Set(), hit: new Set(),
+      dmg: new Map(), notes: [], isPassive: true };
+    this.runSteps(unit, ab.steps, ctx);
+    this.log(`${unit.name}'s passive ${ab.name} triggers${ctx.notes.length ? ': ' + ctx.notes.join(', ') : ''}.`, unit.team ? 'e' : 'p');
+  }
+}
+
+/* =============================================================================
+   4. AI  — prioritises ultimates, heals when allies are low, focuses low-HP
+            targets, and respects Taunt (through validTargets). AUTO uses it too.
+   ============================================================================= */
+const AI = {
+  info(ab) {
+    const s = ab.steps;
+    return { damage: s.some(x => x.do === 'damage'), heal: s.some(x => x.do === 'heal'), cleanse: s.some(x => x.do === 'cleanse'),
+      taunt: s.some(x => x.do === 'apply' && x.effect === 'taunt') };
+  },
+  choose(b, u) {
+    const allies = b.allies(u);
+    const lowest = Math.min(...allies.map(a => a.hp / a.maxHp));
+    const debuffed = allies.some(a => a.effects.some(e => EFFECTS[e.id].kind === 'debuff'));
+    let best = null;
+    for (const slot of SLOTS) {
+      if (!b.canUse(u, slot)) continue;
+      const ab = b.ability(u, slot), f = AI.info(ab);
+      let s = { basic: 10, special: 22, ultimate: 32 }[slot];
+      if (f.heal) s += lowest < 0.5 ? 40 : lowest < 0.8 ? 8 : (f.damage ? 0 : -30);
+      if (f.cleanse && debuffed) s += 10;
+      if (f.taunt && b.has(u, 'taunt')) s -= 28;
+      if (!f.damage && !f.heal && ab.target !== 'self' && allies.length === 1 && ab.target === 'all_allies') s -= 5;
+      if (!best || s > best.s) best = { slot, s };
+    }
+    const slot = best ? best.slot : 'basic';
+    return { slot, target: AI.target(b, u, slot) };
+  },
+  target(b, u, slot) {
+    const ab = b.ability(u, slot), valid = b.validTargets(u, slot);
+    if (!valid.length) return null;
+    if (ab.target === 'ally') {
+      const f = AI.info(ab);
+      if (f.heal) return valid.reduce((m, x) => x.hp / x.maxHp < m.hp / m.maxHp ? x : m);
+      return valid.reduce((m, x) => b.stat(x, 'damage') > b.stat(m, 'damage') ? x : m);
+    }
+    if (ab.target !== 'enemy' && ab.target !== 'splash') return valid[0];
+    const dmgStep = ab.steps.find(s => s.do === 'damage');
+    let best = valid[0], bs = -Infinity;
+    for (const t of valid) {
+      const eff = (t.hp + t.barrier) / t.maxHp;
+      let s = -eff * 100;                                        // focus low HP
+      if (dmgStep) {
+        const est = b.stat(u, 'damage') * dmgStep.mult * (dmgStep.hits || 1) * b.takenMult(t) * (1 - b.stat(t, 'armor') / (b.stat(t, 'armor') + CONFIG.ARMOR_K));
+        if (est >= t.hp + t.barrier) s += 40;                    // can finish them
+        if (dmgStep.bonusPerStack) { const e = b.find(t, dmgStep.bonusPerStack.effect); if (e) s += e.stacks * 10; }
+      }
+      if (ab.target === 'splash') s += b.adjacent(t).length * 12;
+      if (t.role === 'Support' || t.role === 'Blaster') s += 6;  // squishy, high value
+      if (s > bs) { bs = s; best = t; }
+    }
+    return best;
+  },
+};
+
+// Headless battle for testing/balancing: BT.simulate(['dhruv',...], ['kush',...], 200)
+function simulate(a, b, n = 100) {
+  const res = { wins: [0, 0], draws: 0, turns: 0 };
+  for (let i = 0; i < n; i++) {
+    const bt = new Battle(a, b); bt.start();
+    while (bt.winner == null) {
+      const u = bt.nextActor(); const st = bt.startTurn(u);
+      if (st.canAct && bt.winner == null) { const c = AI.choose(bt, u); bt.useAbility(u, c.slot, c.target); }
+      bt.endTurn(u); bt.events.length = 0;
+    }
+    if (bt.winner < 0) res.draws++; else res.wins[bt.winner]++;
+    res.turns += bt.turn;
+  }
+  res.turns = Math.round(res.turns / n);
+  return res;
+}
+
+/* =============================================================================
+   5. RENDER  — models, icons, arena, logo. Nothing here touches game rules.
+   ============================================================================= */
+function hexRgb(h) { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function shade(hex, amt) { // amt -1..1 : darken / lighten
+  const [r, g, b] = hexRgb(hex), f = v => Math.round(amt < 0 ? v * (1 + amt) : v + (255 - v) * amt);
+  return `rgb(${f(r)},${f(g)},${f(b)})`;
+}
+function rgba(hex, a) { const [r, g, b] = hexRgb(hex); return `rgba(${r},${g},${b},${a})`; }
+function rr(c, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+
+// Resolved look for a character: faction colour unless the model overrides it.
+function lookOf(id) {
+  const c = CHARACTERS[id], f = FACTIONS[c.faction], m = c.model || {};
+  return Object.assign({ type: 'capsule', body: f.color, head: 1, height: 1, width: 1, accent: '#ffffff', headColor: f.light,
+    letter: c.name[0] }, m, { body: m.body || f.color, headColor: m.headColor || f.light });
+}
+function modelHeight(look) { return 112 * look.height; }
+
+// ------------------------------------------------------------------ MODELS ---
+// Each model draws with feet at (0,0), facing right. o = { t, flash, arm, ko, dir }
+// dir is -1 when the engine has mirrored the model (enemy side): un-mirror any text.
+const MODELS = {
+  capsule(c, L, o) {
+    const W = 44 * L.width, hr = 17 * L.head, H = modelHeight(L), bodyH = H - hr * 2 + 6, top = -bodyH;
+    // legs
+    c.fillStyle = shade(L.body, -0.5);
+    rr(c, -W * 0.34, -16, W * 0.28, 16, 6); c.fill();
+    rr(c, W * 0.06, -16, W * 0.28, 16, 6); c.fill();
+    // back arm
+    c.strokeStyle = shade(L.body, -0.35); c.lineCap = 'round'; c.lineWidth = W * 0.22;
+    c.beginPath(); c.moveTo(-W * 0.28, top + bodyH * 0.3); c.lineTo(-W * 0.42, top + bodyH * 0.62); c.stroke();
+    // body capsule, lit from the upper left
+    const g = c.createLinearGradient(-W / 2, 0, W / 2, 0);
+    g.addColorStop(0, shade(L.body, 0.28)); g.addColorStop(0.5, L.body); g.addColorStop(1, shade(L.body, -0.38));
+    c.fillStyle = g; rr(c, -W / 2, top, W, bodyH - 8, W / 2); c.fill();
+    // accent sash + chest letter
+    c.save(); rr(c, -W / 2, top, W, bodyH - 8, W / 2); c.clip();
+    c.fillStyle = L.accent; c.translate(0, top + bodyH * 0.42); c.rotate(-0.42); c.fillRect(-W, -5, W * 2, 10);
+    c.restore();
+    c.fillStyle = 'rgba(0,0,0,.28)'; c.font = `900 ${Math.round(W * 0.42)}px "Arial Black",Impact,sans-serif`;
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.save(); c.scale(o.dir || 1, 1); c.fillText(L.letter, 2 * (o.dir || 1), top + bodyH * 0.66); c.restore(); // keep letters readable when mirrored
+    // front arm (raises when attacking)
+    const a = -0.5 - (o.arm || 0) * 1.6, sx = W * 0.26, sy = top + bodyH * 0.3;
+    c.strokeStyle = shade(L.body, 0.08); c.lineWidth = W * 0.24;
+    c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + Math.cos(-a - Math.PI / 2 + Math.PI) * -20, sy + Math.sin(a + 0.6) * 22 + 6); c.stroke();
+    c.fillStyle = L.headColor; c.beginPath(); c.arc(sx + Math.cos(-a - Math.PI / 2 + Math.PI) * -20, sy + Math.sin(a + 0.6) * 22 + 6, W * 0.13, 0, 7); c.fill();
+    // head
+    const hy = top - hr + 6;
+    const hg = c.createRadialGradient(-hr * 0.4, hy - hr * 0.4, hr * 0.2, 0, hy, hr);
+    hg.addColorStop(0, shade(L.headColor, 0.35)); hg.addColorStop(1, shade(L.headColor, -0.25));
+    c.fillStyle = hg; c.beginPath(); c.arc(0, hy, hr, 0, 7); c.fill();
+    // eyes look toward the enemy
+    c.fillStyle = '#1a1210';
+    if (o.ko) { c.lineWidth = 2; c.strokeStyle = '#1a1210'; for (const ex of [hr * 0.15, hr * 0.6]) { c.beginPath(); c.moveTo(ex - 3, hy - 4); c.lineTo(ex + 3, hy + 2); c.moveTo(ex + 3, hy - 4); c.lineTo(ex - 3, hy + 2); c.stroke(); } }
+    else for (const ex of [hr * 0.15, hr * 0.62]) { c.beginPath(); c.ellipse(ex, hy - 1, 2.6, 4, 0, 0, 7); c.fill(); }
+    // brow band in accent colour
+    c.fillStyle = L.accent; c.save(); c.beginPath(); c.arc(0, hy, hr, 0, 7); c.clip(); c.fillRect(-hr, hy - hr, hr * 2, hr * 0.42); c.restore();
+    // hit flash: repaint the silhouette in white
+    if (o.flash > 0.01) {
+      c.fillStyle = `rgba(255,255,255,${o.flash * 0.85})`;
+      rr(c, -W / 2, top, W, bodyH - 8, W / 2); c.fill();
+      c.beginPath(); c.arc(0, hy, hr, 0, 7); c.fill();
+    }
+  },
+};
+function drawModel(c, id, o) { const L = lookOf(id); (MODELS[L.type] || MODELS.capsule)(c, L, o); }
+
+// Portrait/full-body images for menus and the turn-order bar (cached data URLs).
+const imgCache = {};
+function modelImage(id, w, h, mode) {
+  const key = id + mode + w + h;
+  if (imgCache[key]) return imgCache[key];
+  const cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2;
+  const c = cv.getContext('2d'); c.scale(2, 2);
+  const f = FACTIONS[CHARACTERS[id].faction], L = lookOf(id), Ht = modelHeight(L) + 10;
+  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, f.dark); g.addColorStop(1, '#0d0907');
+  c.fillStyle = g; c.fillRect(0, 0, w, h);
+  let s, fy;
+  if (mode === 'portrait') { s = h * 1.55 / Ht; fy = h + Ht * s * 0.42; } else { s = h * 0.84 / Ht; fy = h * 0.95; }
+  c.save(); c.translate(w / 2, fy); c.scale(s, s);
+  if (mode !== 'portrait') { c.fillStyle = 'rgba(0,0,0,.4)'; c.beginPath(); c.ellipse(0, 0, 30, 7, 0, 0, 7); c.fill(); }
+  drawModel(c, id, { flash: 0 }); c.restore();
+  return (imgCache[key] = cv.toDataURL());
+}
+
+// ------------------------------------------------------------------- ICONS ---
+// Glyphs for status icons, drawn white inside a box of size s centred on 0,0.
+const ICONS = {
+  sword(c, s) { c.beginPath(); c.moveTo(-s * .3, s * .3); c.lineTo(s * .32, -s * .32); c.moveTo(-s * .32, s * .05); c.lineTo(-s * .05, s * .32); c.stroke(); },
+  shield(c, s) { c.beginPath(); c.moveTo(0, -s * .34); c.lineTo(s * .3, -s * .22); c.quadraticCurveTo(s * .28, s * .2, 0, s * .36); c.quadraticCurveTo(-s * .28, s * .2, -s * .3, -s * .22); c.closePath(); c.stroke(); },
+  speed(c, s) { c.beginPath(); for (const o of [-.18, .1]) { c.moveTo(s * (o - .08), -s * .26); c.lineTo(s * (o + .14), 0); c.lineTo(s * (o - .08), s * .26); } c.stroke(); },
+  plus(c, s) { c.beginPath(); c.moveTo(0, -s * .3); c.lineTo(0, s * .3); c.moveTo(-s * .3, 0); c.lineTo(s * .3, 0); c.stroke(); },
+  deflect(c, s) { c.beginPath(); c.arc(-s * .1, 0, s * .3, -1.2, 1.2); c.stroke(); c.beginPath(); c.moveTo(s * .3, -s * .3); c.lineTo(s * .05, -s * .05); c.stroke(); },
+  taunt(c, s) { c.beginPath(); c.moveTo(0, -s * .32); c.lineTo(0, s * .1); c.stroke(); c.beginPath(); c.arc(0, s * .28, s * .05, 0, 7); c.fill(); },
+  immune(c, s) { c.beginPath(); for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * 4 * Math.PI / 5; c.lineTo(Math.cos(a) * s * .34, Math.sin(a) * s * .34); } c.closePath(); c.stroke(); },
+  barrier(c, s) { c.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; c.lineTo(Math.cos(a) * s * .34, Math.sin(a) * s * .34); } c.closePath(); c.stroke(); },
+  drop(c, s) { c.beginPath(); c.moveTo(0, -s * .34); c.quadraticCurveTo(s * .3, s * .05, 0, s * .32); c.quadraticCurveTo(-s * .3, s * .05, 0, -s * .34); c.fill(); },
+  stun(c, s) { c.beginPath(); c.moveTo(s * .08, -s * .36); c.lineTo(-s * .16, s * .02); c.lineTo(s * .1, s * .02); c.lineTo(-s * .08, s * .36); c.stroke(); },
+  blind(c, s) { c.beginPath(); c.ellipse(0, 0, s * .32, s * .17, 0, 0, 7); c.stroke(); c.beginPath(); c.moveTo(-s * .3, s * .3); c.lineTo(s * .3, -s * .3); c.stroke(); },
+  block(c, s) { c.beginPath(); c.arc(0, 0, s * .3, 0, 7); c.stroke(); c.beginPath(); c.moveTo(-s * .2, s * .2); c.lineTo(s * .2, -s * .2); c.stroke(); },
+  noheal(c, s) { ICONS.plus(c, s * .85); c.beginPath(); c.moveTo(-s * .32, s * .32); c.lineTo(s * .32, -s * .32); c.stroke(); },
+};
+function drawIcon(c, x, y, s, fxRec) {
+  const def = EFFECTS[fxRec.id]; if (!def) return;
+  c.save(); c.translate(x, y);
+  c.fillStyle = def.kind === 'buff' ? '#1f6e3d' : '#8a1f1a'; rr(c, -s / 2, -s / 2, s, s, s * .22); c.fill();
+  c.strokeStyle = def.kind === 'buff' ? '#5fe08b' : '#ff7a6b'; c.lineWidth = 1.2; c.stroke();
+  c.strokeStyle = c.fillStyle = '#fff'; c.lineWidth = Math.max(1.2, s * .11); c.lineCap = 'round'; c.lineJoin = 'round';
+  (ICONS[def.icon] || ICONS.plus)(c, s);
+  const n = def.stackable ? fxRec.stacks : (def.permanent ? 0 : fxRec.dur);
+  if (n > 1 || (def.stackable && n >= 1)) {
+    c.font = `900 ${Math.round(s * .5)}px system-ui,sans-serif`; c.textAlign = 'right'; c.textBaseline = 'bottom';
+    c.lineWidth = 2.5; c.strokeStyle = '#000'; c.strokeText(n, s * .58, s * .62); c.fillStyle = '#fff'; c.fillText(n, s * .58, s * .62);
+  }
+  c.restore();
+}
+
+// ------------------------------------------------------------- BRICK WALL ---
+function paintBricks(c, x0, y0, w, h, bh, R, base) {
+  const [br, bg, bb] = hexRgb(base);
+  c.fillStyle = '#1f140e'; c.fillRect(x0, y0, w, h);
+  const bw = bh * 2.3;
+  for (let row = 0, y = y0; y < y0 + h; row++, y += bh) {
+    const off = row % 2 ? bw / 2 : 0;
+    for (let x = x0 - off; x < x0 + w; x += bw) {
+      const k = 0.72 + R() * 0.45;
+      c.fillStyle = `rgb(${br * k | 0},${bg * k | 0},${bb * k | 0})`;
+      c.fillRect(x + 1.5, y + 1.5, bw - 3, bh - 3);
+      if (R() < 0.25) { c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(x + 1.5, y + bh * 0.55, bw - 3, bh * 0.45 - 1.5); }
+    }
+  }
+}
+// Soft spray stroke helper (used for wall tags).
+function sprayLine(c, pts, col, wdt, R) {
+  c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+  for (const [lw, a] of [[wdt * 2.2, 0.12], [wdt * 1.4, 0.25], [wdt, 0.75]]) {
+    c.strokeStyle = rgba(col, a); c.lineWidth = lw; c.beginPath();
+    pts.forEach((p, i) => i ? c.quadraticCurveTo(p[0], p[1], (p[0] + (pts[i + 1] || p)[0]) / 2, (p[1] + (pts[i + 1] || p)[1]) / 2) : c.moveTo(p[0], p[1]));
+    c.stroke();
+  }
+  c.restore();
+}
+
+// ------------------------------------------------------------------- ARENA ---
+// Gritty alley at night, painted once per resize into an offscreen canvas.
+function paintArena(W, H, hz, S) {
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d'), R = mulberry32(1337);
+  // sky
+  let g = c.createLinearGradient(0, 0, 0, hz); g.addColorStop(0, '#120c16'); g.addColorStop(1, '#3a2522');
+  c.fillStyle = g; c.fillRect(0, 0, W, hz);
+  // far skyline
+  for (let x = -20; x < W; x += 30 * S + R() * 60 * S) {
+    const bw = 40 * S + R() * 70 * S, bh = hz * (0.35 + R() * 0.45);
+    c.fillStyle = '#1d1418'; c.fillRect(x, hz - bh, bw, bh);
+    for (let wy = hz - bh + 8 * S; wy < hz - 12 * S; wy += 14 * S) for (let wx = x + 6 * S; wx < x + bw - 8 * S; wx += 12 * S)
+      if (R() < 0.18) { c.fillStyle = `rgba(242,196,109,${0.25 + R() * 0.5})`; c.fillRect(wx, wy, 5 * S, 7 * S); }
+  }
+  // back brick wall
+  const wallTop = hz * 0.42;
+  paintBricks(c, 0, wallTop, W, hz - wallTop, Math.max(7, 13 * S), R, '#6e4331');
+  g = c.createLinearGradient(0, wallTop, 0, hz); g.addColorStop(0, 'rgba(10,6,4,.75)'); g.addColorStop(1, 'rgba(10,6,4,.15)');
+  c.fillStyle = g; c.fillRect(0, wallTop, W, hz - wallTop);
+  // wall tags in both faction colours
+  const tag = (x, y, col, sc) => { const p = []; for (let i = 0; i < 7; i++) p.push([x + i * 14 * sc + R() * 8 * sc, y + (R() - 0.5) * 26 * sc]); sprayLine(c, p, col, 4 * sc, R); };
+  tag(W * 0.08, wallTop + (hz - wallTop) * 0.5, FACTIONS.gaddis.color, S);
+  tag(W * 0.7, wallTop + (hz - wallTop) * 0.45, FACTIONS.avagads.color, S);
+  tag(W * 0.42, wallTop + (hz - wallTop) * 0.62, '#d7262b', S * 0.8);
+  // drainpipe + lamp posts
+  c.fillStyle = '#2a2420'; c.fillRect(W * 0.3, wallTop, 7 * S, hz - wallTop);
+  for (const lx of [W * 0.17, W * 0.83]) {
+    c.fillStyle = '#18120f'; c.fillRect(lx - 3 * S, wallTop - 30 * S, 6 * S, hz - wallTop + 30 * S);
+    c.fillRect(lx - 3 * S, wallTop - 30 * S, 26 * S * (lx < W / 2 ? 1 : -1), 5 * S);
+    const hx = lx + 22 * S * (lx < W / 2 ? 1 : -1), hy = wallTop - 22 * S;
+    c.fillStyle = '#ffd796'; c.beginPath(); c.ellipse(hx, hy, 8 * S, 4 * S, 0, 0, 7); c.fill();
+    const lg = c.createRadialGradient(hx, hy, 2, hx, hy, 120 * S); lg.addColorStop(0, 'rgba(255,200,120,.45)'); lg.addColorStop(1, 'rgba(255,200,120,0)');
+    c.fillStyle = lg; c.fillRect(hx - 130 * S, hy - 130 * S, 260 * S, 260 * S);
+  }
+  // dumpster
+  const dx = W * 0.04, dy = hz - 36 * S;
+  c.fillStyle = '#25402f'; rr(c, dx, dy, 70 * S, 36 * S, 3 * S); c.fill();
+  c.fillStyle = '#1a2e22'; c.fillRect(dx - 3 * S, dy - 4 * S, 76 * S, 7 * S);
+  // sidewalk + street
+  c.fillStyle = '#3b322d'; c.fillRect(0, hz, W, 12 * S);
+  c.fillStyle = '#58493f'; c.fillRect(0, hz + 10 * S, W, 3 * S);
+  g = c.createLinearGradient(0, hz + 13 * S, 0, H); g.addColorStop(0, '#2c2523'); g.addColorStop(1, '#120e0c');
+  c.fillStyle = g; c.fillRect(0, hz + 13 * S, W, H);
+  // asphalt grit
+  for (let i = 0; i < W * H / 500; i++) { c.fillStyle = `rgba(${R() < .5 ? '255,255,255' : '0,0,0'},${R() * 0.06})`; c.fillRect(R() * W, hz + 13 * S + R() * (H - hz), 2, 2); }
+  // faded lane line
+  c.strokeStyle = 'rgba(230,200,120,.16)'; c.lineWidth = 6 * S; c.setLineDash([40 * S, 30 * S]);
+  c.beginPath(); c.moveTo(W / 2, hz + 30 * S); c.lineTo(W / 2, H); c.stroke(); c.setLineDash([]);
+  // cracks
+  c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 1.4;
+  for (let i = 0; i < 9; i++) { let x = R() * W, y = hz + 20 * S + R() * (H - hz); c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (R() - 0.5) * 40 * S; y += R() * 14 * S; c.lineTo(x, y); } c.stroke(); }
+  // puddles catching lamp light
+  for (const [px, py, pw] of [[0.22, 0.9, 70], [0.77, 0.86, 90], [0.5, 0.97, 60]]) {
+    const pg = c.createLinearGradient(0, H * py - 10 * S, 0, H * py + 10 * S); pg.addColorStop(0, 'rgba(255,214,150,.14)'); pg.addColorStop(1, 'rgba(90,110,140,.10)');
+    c.fillStyle = pg; c.beginPath(); c.ellipse(W * px, H * py, pw * S, 10 * S, 0, 0, 7); c.fill();
+  }
+  // vignette
+  g = c.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.3, W / 2, H * 0.55, Math.max(W, H) * 0.75);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.6)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  return cv;
+}
+
+// -------------------------------------------------------------------- LOGO ---
+function tintCanvas(src, col) {
+  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+  const x = c.getContext('2d'); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+// Cheap blur that works everywhere (canvas `filter` is not in every browser).
+function softDraw(c, img, x, y, rad, alpha) {
+  const n = 10; c.save(); c.globalAlpha = alpha / n * 2.2;
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; c.drawImage(img, x + Math.cos(a) * rad, y + Math.sin(a) * rad); }
+  c.restore();
+}
+// "CIVIL WAR" as a crude spray-paint tag: shaky letters, overspray, speckles, drips.
+function sprayTag(text, width, color, seed) {
+  const R = mulberry32(seed);
+  const fs0 = 100, probe = document.createElement('canvas').getContext('2d');
+  probe.font = `900 ${fs0}px Impact,"Arial Black",sans-serif`;
+  const fs = fs0 * width / (probe.measureText(text).width * 1.02);
+  const pad = fs * 0.9, mw = Math.ceil(width + pad * 2), mh = Math.ceil(fs * 2.6);
+  const m = document.createElement('canvas'); m.width = mw; m.height = mh;
+  const mc = m.getContext('2d');
+  mc.font = `900 ${fs}px Impact,"Arial Black",sans-serif`; mc.textBaseline = 'middle'; mc.textAlign = 'center';
+  mc.lineJoin = 'round'; mc.lineWidth = fs * 0.07; mc.fillStyle = mc.strokeStyle = '#000';
+  mc.translate(mw / 2, mh * 0.42); mc.rotate(-0.12); mc.translate(-width / 2, 0);
+  let x = 0;
+  for (const ch of text) {
+    const cw = mc.measureText(ch).width;
+    if (ch !== ' ') {
+      mc.save(); mc.translate(x + cw / 2, (R() - 0.5) * fs * 0.16); mc.rotate((R() - 0.5) * 0.22); mc.scale(1 + (R() - 0.5) * 0.18, 1 + (R() - 0.3) * 0.2);
+      for (let k = 0; k < 3; k++) { const jx = (R() - 0.5) * fs * 0.05, jy = (R() - 0.5) * fs * 0.05; mc.fillText(ch, jx, jy); mc.strokeText(ch, jx, jy); }
+      mc.restore();
+    }
+    x += cw * (0.98 + (R() - 0.5) * 0.06);
+  }
+  const core = tintCanvas(m, color);
+  const L = document.createElement('canvas'); L.width = mw; L.height = mh;
+  const lc = L.getContext('2d');
+  // overspray halo
+  softDraw(lc, core, 0, 0, fs * 0.09, 0.22);
+  softDraw(lc, core, 0, 0, fs * 0.035, 0.5);
+  lc.drawImage(core, 0, 0);
+  // speckles around the strokes + drips from the lower edges
+  const data = mc.getImageData(0, 0, mw, mh).data, A = (px, py) => (px < 0 || py < 0 || px >= mw || py >= mh) ? 0 : data[(py * mw + px) * 4 + 3];
+  lc.fillStyle = color;
+  for (let i = 0; i < mw * mh / 30; i++) {
+    const px = R() * mw | 0, py = R() * mh | 0;
+    if (A(px, py) > 10) continue;
+    const r = fs * 0.12, near = A(px + r | 0, py) | A(px - r | 0, py) | A(px, py + r | 0) | A(px, py - r | 0);
+    if (near > 100 && R() < 0.8) { lc.globalAlpha = 0.35 + R() * 0.5; lc.beginPath(); lc.arc(px, py, 0.6 + R() * fs * 0.018, 0, 7); lc.fill(); }
+  }
+  lc.globalAlpha = 1;
+  const step = Math.max(3, fs * 0.05 | 0);
+  for (let px = 0; px < mw; px += step) {
+    for (let py = mh - 3; py > 2; py--) {
+      if (A(px, py) > 150 && A(px, py + 2) < 30) {
+        if (R() < 0.28) {
+          const len = fs * (0.12 + R() * R() * 0.9), w = fs * (0.025 + R() * 0.035);
+          lc.beginPath(); lc.moveTo(px - w / 2, py - 2); lc.lineTo(px + w / 2, py - 2); lc.lineTo(px + w * 0.32, py + len); lc.lineTo(px - w * 0.32, py + len); lc.closePath(); lc.fill();
+          lc.beginPath(); lc.arc(px, py + len, w * 0.55, 0, 7); lc.fill();
+        }
+        py -= fs * 0.25 | 0;                                     // skip to the next stroke above
+      }
+    }
+  }
+  // uneven paint density: knock small holes out of the coat
+  lc.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < mw * mh / 90; i++) { lc.globalAlpha = R() * 0.35; lc.beginPath(); lc.arc(R() * mw, R() * mh, 0.5 + R() * 1.6, 0, 7); lc.fill(); }
+  lc.globalCompositeOperation = 'source-atop'; lc.globalAlpha = 0.25;
+  for (let i = 0; i < 14; i++) { const gx = R() * mw, gy = R() * mh, gr = fs * (0.3 + R() * 0.6); const rg = lc.createRadialGradient(gx, gy, 0, gx, gy, gr); rg.addColorStop(0, '#3a0303'); rg.addColorStop(1, 'rgba(58,3,3,0)'); lc.fillStyle = rg; lc.fillRect(gx - gr, gy - gr, gr * 2, gr * 2); }
+  lc.globalAlpha = 1; lc.globalCompositeOperation = 'source-over';
+  return L;
+}
+function drawTitle(cv) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+  if (!W || !H) return;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const R = mulberry32(42);
+  paintBricks(c, 0, 0, W, H, Math.max(16, Math.min(W, H) / 22), R, '#7a4a35');
+  // faded old tags on the wall
+  for (let i = 0; i < 5; i++) { const p = []; const x0 = R() * W, y0 = H * (0.55 + R() * 0.35); for (let k = 0; k < 6; k++) p.push([x0 + k * 22 + R() * 14, y0 + (R() - 0.5) * 40]); sprayLine(c, p, [FACTIONS.gaddis.color, FACTIONS.avagads.color, '#e8e0d0'][i % 3], 6, R); }
+  // lamp light from above + grime
+  let g = c.createRadialGradient(W / 2, H * 0.12, 10, W / 2, H * 0.3, Math.max(W, H) * 0.75);
+  g.addColorStop(0, 'rgba(255,210,140,.28)'); g.addColorStop(0.5, 'rgba(40,20,10,.35)'); g.addColorStop(1, 'rgba(8,4,2,.88)');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  // ---- BROWN TOWN: clean heavy letters painted on the wall ----
+  const lw = Math.min(W * 0.9, 920);
+  let fs = 100; c.font = `900 ${fs}px "Arial Black","Helvetica Neue",Arial,sans-serif`;
+  fs = fs * lw / c.measureText('BROWN TOWN').width;
+  fs = Math.min(fs, H * 0.2);
+  c.font = `900 ${fs}px "Arial Black","Helvetica Neue",Arial,sans-serif`;
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  const cx = W / 2, cy = Math.min(H * 0.3, H * 0.5 - 150);
+  const by = Math.max(cy, fs * 0.7 + 10);
+  for (let i = Math.ceil(fs * 0.07); i > 0; i--) { c.fillStyle = '#2a1709'; c.fillText('BROWN TOWN', cx + i * 0.6, by + i); }
+  g = c.createLinearGradient(0, by - fs / 2, 0, by + fs / 2); g.addColorStop(0, '#f0cd98'); g.addColorStop(1, '#b77a45');
+  c.fillStyle = g; c.fillText('BROWN TOWN', cx, by);
+  c.lineWidth = Math.max(1.5, fs * 0.02); c.strokeStyle = '#3b2210'; c.strokeText('BROWN TOWN', cx, by);
+  // ---- CIVIL WAR: red spray tag sprayed over it ----
+  const tag = sprayTag('CIVIL WAR', lw * 0.8, '#d11a1a', 2024);
+  c.drawImage(tag, cx - tag.width / 2 + lw * 0.04, by + fs * 0.55 - tag.height * 0.42);
+}
+
+/* =============================================================================
+   6. UI / GAME FLOW
+   ============================================================================= */
+const $ = id => document.getElementById(id);
+const reduceMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+const settings = Object.assign({ teamSize: CONFIG.TEAM_SIZE, energy: CONFIG.ENERGY_MODE, speed: 1, reduceMotion: reduceMQ.matches }, store.get('settings', {}));
+function applySettings() {
+  const max = Math.min(...Object.keys(FACTIONS).map(f => rosterOf(f).length));
+  settings.teamSize = clamp(+settings.teamSize || 4, 1, max);
+  CONFIG.TEAM_SIZE = settings.teamSize; CONFIG.ENERGY_MODE = settings.energy;
+}
+applySettings();
+const reduced = () => settings.reduceMotion;
+
+const state = { screen: 'title', faction: store.get('faction', 'gaddis'), squad: store.get('squad', []), enemy: [] };
+if (!FACTIONS[state.faction]) state.faction = 'gaddis';
+
+function show(name) {
+  state.screen = name;
+  for (const s of ['title', 'select', 'settings', 'battle']) $('scr-' + s).hidden = s !== name;
+  if (name === 'title') drawTitle($('title-cv'));
+  if (name === 'select') renderSelect();
+  if (name === 'settings') renderSettings();
+  if (name !== 'battle') running = false;
+}
+document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => show(b.dataset.go)));
+
+// ---------------------------------------------------------------- TITLE ---
+$('b-play').addEventListener('click', () => {
+  const sq = validSquad(state.squad, state.faction);
+  if (sq.length === CONFIG.TEAM_SIZE) { state.squad = sq; rollEnemy(); startBattle(); } else show('select');
+});
+$('b-team').addEventListener('click', () => show('select'));
+$('b-settings').addEventListener('click', () => show('settings'));
+
+// ---------------------------------------------------------- TEAM SELECT ---
+const validSquad = (sq, f) => (sq || []).filter((id, i, a) => CHARACTERS[id] && CHARACTERS[id].faction === f && a.indexOf(id) === i).slice(0, CONFIG.TEAM_SIZE);
+function rollEnemy() { state.enemy = shuffle(rosterOf(otherFaction(state.faction))).slice(0, CONFIG.TEAM_SIZE); }
+function renderSelect() {
+  state.squad = validSquad(state.squad, state.faction);
+  if (state.enemy.length !== CONFIG.TEAM_SIZE || CHARACTERS[state.enemy[0]].faction === state.faction) rollEnemy();
+  $('factions').innerHTML = Object.entries(FACTIONS).map(([k, f]) =>
+    `<button class="fac ${k === state.faction ? 'sel' : ''}" data-f="${k}" style="--fc:${f.color};--fcd:${f.dark}" aria-pressed="${k === state.faction}">
+      <h3 style="color:${f.light}">${esc(f.name)}</h3><p>${rosterOf(k).length} fighters · ${esc(f.blurb)}</p></button>`).join('');
+  $('roster').innerHTML = rosterOf(state.faction).map(id => {
+    const c = CHARACTERS[id], s = c.stats, i = state.squad.indexOf(id);
+    const abil = ['basic', 'special', 'ultimate', 'passive'].map(k => c.abilities[k] && ABILITIES[c.abilities[k]] ? `<li>${SLOT_LABEL[k]}: <i>${esc(ABILITIES[c.abilities[k]].name)}</i></li>` : '').join('');
+    return `<button class="card ${i >= 0 ? 'sel' : ''} ${c.todo ? 'todo' : ''}" data-id="${id}" aria-pressed="${i >= 0}">
+      ${i >= 0 ? `<span class="num">${i + 1}</span>` : ''}
+      <img src="${modelImage(id, 84, 110, 'full')}" alt="">
+      <span class="meta"><b>${esc(c.name)}</b><span class="role">${esc(c.role)}</span>
+      <span class="st">HP ${s.hp} · DMG ${s.damage}<br>Armor ${s.armor} · Speed ${s.speed}${c.todo ? '<br>Slot to be filled' : ''}</span></span>
+      <ul>${abil}</ul></button>`;
+  }).join('');
+  const f = FACTIONS[state.faction], ef = FACTIONS[otherFaction(state.faction)];
+  $('sq-count').textContent = `${state.squad.length}/${CONFIG.TEAM_SIZE}`;
+  $('sq-slots').innerHTML = Array.from({ length: CONFIG.TEAM_SIZE }, (_, i) => {
+    const id = state.squad[i];
+    return `<div class="slot p" style="--pc:${f.color}">${id ? `<img src="${modelImage(id, 56, 56, 'portrait')}" alt="">${esc(CHARACTERS[id].name)}` : '<span class="empty"></span>Empty'}</div>`;
+  }).join('');
+  $('en-head').textContent = `Enemy: ${ef.name} (auto-filled)`;
+  $('en-slots').innerHTML = state.enemy.map(id => `<div class="slot p" style="--pc:${ef.color}"><img src="${modelImage(id, 56, 56, 'portrait')}" alt="">${esc(CHARACTERS[id].name)}</div>`).join('');
+  $('b-fight').disabled = state.squad.length !== CONFIG.TEAM_SIZE;
+  $('b-fight').textContent = state.squad.length === CONFIG.TEAM_SIZE ? 'Fight' : `Pick ${CONFIG.TEAM_SIZE - state.squad.length} more`;
+}
+$('factions').addEventListener('click', e => {
+  const b = e.target.closest('[data-f]'); if (!b || b.dataset.f === state.faction) return;
+  state.faction = b.dataset.f; state.squad = []; rollEnemy(); store.set('faction', state.faction); renderSelect();
+});
+$('roster').addEventListener('click', e => {
+  const b = e.target.closest('[data-id]'); if (!b) return;
+  const id = b.dataset.id, i = state.squad.indexOf(id);
+  if (i >= 0) state.squad.splice(i, 1); else if (state.squad.length < CONFIG.TEAM_SIZE) state.squad.push(id);
+  renderSelect();
+});
+$('b-reroll').addEventListener('click', () => { rollEnemy(); renderSelect(); });
+$('b-fight').addEventListener('click', () => { if (state.squad.length === CONFIG.TEAM_SIZE) { store.set('squad', state.squad); startBattle(); } });
+
+// ------------------------------------------------------------- SETTINGS ---
+function renderSettings() {
+  const max = Math.min(...Object.keys(FACTIONS).map(f => rosterOf(f).length));
+  $('s-size').innerHTML = Array.from({ length: max }, (_, i) => `<option value="${i + 1}">${i + 1} vs ${i + 1}</option>`).join('');
+  $('s-size').value = settings.teamSize; $('s-energy').value = settings.energy; $('s-speed').value = settings.speed; $('s-motion').checked = settings.reduceMotion;
+}
+function saveSettings() {
+  settings.teamSize = +$('s-size').value; settings.energy = $('s-energy').value; settings.speed = +$('s-speed').value; settings.reduceMotion = $('s-motion').checked;
+  applySettings(); state.enemy = [];
+  $('s-note').textContent = store.set('settings', settings) ? 'Saved.' : 'Storage is blocked here, so settings last until you close the page.';
+}
+['s-size', 's-energy', 's-speed', 's-motion'].forEach(id => $(id).addEventListener('change', saveSettings));
+$('s-clear').addEventListener('click', () => { store.del('squad'); state.squad = []; $('s-note').textContent = 'Saved team cleared.'; });
+
+// ---------------------------------------------------------------- BATTLE ---
+const cv = $('cv'), ctx = cv.getContext('2d');
+let B = null, V = new Map(), running = false, loopToken = 0, paused = false, auto = !!store.get('auto', false), speed = settings.speed || 1;
+let CW = 0, CH = 0, S = 1, OX = 0, OY = 0, DPR = 1, arena = null, clock = 0, extraGap = 0;
+let floats = [], projectiles = [], tweens = [], timers = [];
+let input = null; // { unit, slot, resolve } while waiting for the player
+let hover = null;
+
+// --- timing (everything scales with battle speed and freezes on pause) ---
+function sleep(ms) { return new Promise(r => timers.push({ t: ms, r })); }
+const easeOut = t => 1 - (1 - t) ** 3, easeInOut = t => t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+function tween(obj, to, ms, ease = easeOut) {
+  tweens = tweens.filter(tw => !(tw.obj === obj && Object.keys(to).some(k => k in tw.to)) || (tw.r(), false));
+  return new Promise(r => { const from = {}; for (const k in to) from[k] = obj[k]; tweens.push({ obj, from, to, ms, t: 0, ease, r }); });
+}
+
+// --- layout: world (CONFIG.WORLD) is fitted into the stage ---
+function homePos(u) {
+  const F = CONFIG.FORMATION, W = CONFIG.WORLD, n = B.teams[u.team].length;
+  const y = F.centerY - (n - 1) / 2 * F.gapY + u.slot * (F.gapY + extraGap);
+  const gap = u.slot % 2 ? F.frontGap : F.backGap;
+  return { x: W.w / 2 + (u.team ? gap : -gap), y };
+}
+function resize() {
+  const r = $('stage').getBoundingClientRect();
+  DPR = Math.min(2, window.devicePixelRatio || 1); CW = Math.max(1, r.width); CH = Math.max(1, r.height);
+  cv.width = Math.round(CW * DPR); cv.height = Math.round(CH * DPR);
+  S = Math.min(CW / CONFIG.WORLD.w, CH / CONFIG.WORLD.h); OX = (CW - CONFIG.WORLD.w * S) / 2; OY = (CH - CONFIG.WORLD.h * S) / 2;
+  // tall (phone) stages: use the spare room below the world to spread the formation out
+  const n = B ? Math.max(B.teams[0].length, B.teams[1].length) : CONFIG.TEAM_SIZE;
+  extraGap = n > 1 ? clamp((OY / S - 40) / (n - 1), 0, 60) : 0;
+  arena = paintArena(Math.round(CW), Math.round(CH), OY + CONFIG.WORLD.horizon * S, S);
+}
+const sx = x => OX + x * S, sy = y => OY + y * S;
+
+function startBattle() {
+  show('battle');
+  loopToken++;
+  tweens = []; timers = []; floats = []; projectiles = []; input = null; paused = false;
+  $('pause').hidden = true; $('result').hidden = true; $('log').innerHTML = '';
+  const pf = FACTIONS[state.faction], ef = FACTIONS[otherFaction(state.faction)];
+  document.documentElement.style.setProperty('--pc', pf.color); document.documentElement.style.setProperty('--ec', ef.color);
+  B = new Battle(state.squad, state.enemy);
+  V = new Map();
+  for (const u of B.units) V.set(u.uid, { ox: 0, oy: 0, flash: 0, shake: 0, alpha: 1, tilt: 0, arm: 0, glow: 0, hp: u.hp, barrier: u.barrier, fx: B.snap(u), phase: Math.random() * 6, ko: false });
+  resize();
+  updateCtrls();
+  running = true;
+  B.start();
+  battleLoop(loopToken);
+}
+
+async function battleLoop(tok) {
+  await playEvents(tok);
+  while (B.winner == null) {
+    if (tok !== loopToken) return;
+    const u = B.nextActor();
+    const st = B.startTurn(u);
+    renderOrder(); renderAbilities();
+    await playEvents(tok); if (tok !== loopToken) return;
+    if (st.canAct && B.winner == null) {
+      let choice;
+      if (u.team === 0 && !auto) choice = await waitForPlayer(u);
+      else { await sleep(u.team === 0 ? 260 : 420); choice = AI.choose(B, u); }
+      if (tok !== loopToken) return;
+      input = null; renderAbilities();
+      B.useAbility(u, choice.slot, choice.target);
+      await playEvents(tok); if (tok !== loopToken) return;
+    }
+    B.endTurn(u);
+    await playEvents(tok); if (tok !== loopToken) return;
+    renderOrder();
+    await sleep(160);
+  }
+  await sleep(700);
+  if (tok === loopToken) showResult();
+}
+
+function waitForPlayer(u) {
+  return new Promise(resolve => {
+    const slot = B.canUse(u, 'ultimate') && input && input.unit === u ? input.slot : 'basic';
+    input = { unit: u, slot, resolve };
+    renderAbilities();
+  });
+}
+function selectSlot(slot) {
+  if (!input || paused) return;
+  const u = input.unit;
+  if (!B.canUse(u, slot)) return;
+  const ab = B.ability(u, slot);
+  if (input.slot === slot && !B.needsChoice(ab)) return confirmTarget(B.validTargets(u, slot)[0]);
+  input.slot = slot; renderAbilities();
+}
+function confirmTarget(t) {
+  if (!input || paused || !t) return;
+  if (!B.validTargets(input.unit, input.slot).includes(t)) return;
+  const r = input.resolve; const slot = input.slot; input = null; r({ slot, target: t });
+}
+
+async function playEvents(tok) {
+  while (B.events.length) {
+    if (tok !== loopToken) return;
+    await playEvent(B.events.shift());
+  }
+}
+function floatText(u, text, color, size = 1, big = false) {
+  const v = V.get(u.uid), p = homePos(u), L = lookOf(u.id);
+  const recent = floats.filter(f => f.uid === u.uid && f.life > 650).length;
+  floats.push({ uid: u.uid, x: p.x + v.ox + (Math.random() - 0.5) * 18, y: p.y - modelHeight(L) * 0.75 - recent * 16, text, color, size, big, life: 1000, max: 1000 });
+}
+async function playEvent(ev) {
+  const u = ev.unit, v = u && V.get(u.uid);
+  switch (ev.t) {
+    case 'log': addLog(ev.text, ev.cls); break;
+    case 'turn': renderOrder(); renderAbilities(); await sleep(140); break;
+    case 'act': {
+      const tg = ev.targets.filter(Boolean), p = homePos(u), dir = u.team ? -1 : 1;
+      floatText(u, ev.ab.name, '#ffe7b8', 0.8);
+      if (ev.style === 'melee' && tg.length) {
+        const t0 = tg.length === 1 ? homePos(tg[0]) : { x: tg.reduce((s, t) => s + homePos(t).x, 0) / tg.length, y: tg.reduce((s, t) => s + homePos(t).y, 0) / tg.length };
+        const dist = reduced() ? 0.4 : 1;
+        tween(v, { arm: 1 }, 160);
+        await tween(v, { ox: (t0.x - p.x - dir * 62) * dist, oy: (t0.y - p.y) * dist }, 210, easeInOut);
+        (async () => { await sleep(260); tween(v, { ox: 0, oy: 0, arm: 0 }, 240, easeInOut); })();
+      } else if (ev.style === 'ranged' && tg.length) {
+        tween(v, { arm: 1, ox: -dir * 8 }, 120);
+        const L = lookOf(u.id), from = { x: p.x + dir * 22, y: p.y - modelHeight(L) * 0.55 };
+        for (const t of tg) { const q = homePos(t); projectiles.push({ x0: from.x, y0: from.y, x1: q.x, y1: q.y - modelHeight(lookOf(t.id)) * 0.5, t: 0, ms: 240, col: L.accent }); }
+        await sleep(240);
+        (async () => { await sleep(200); tween(v, { arm: 0, ox: 0 }, 200); })();
+      } else {
+        v.glow = 1; tween(v, { glow: 0 }, 700);
+        for (const t of tg) { const w = V.get(t.uid); if (w && t !== u) { w.glow = 0.8; tween(w, { glow: 0 }, 700); } }
+        await sleep(260);
+      }
+      break;
+    }
+    case 'dmg': {
+      v.hp = ev.hp; v.barrier = ev.barrier;
+      if (ev.amount > 0 || ev.absorbed > 0) { v.flash = 1; v.shake = reduced() ? 0 : 1; }
+      if (ev.absorbed) floatText(u, `-${ev.absorbed}`, '#dfeaff', 0.85);
+      if (ev.amount > 0) floatText(u, `-${ev.amount}`, ev.kind === 'dot' ? '#ff6b9a' : (ev.crit ? '#ffcc33' : '#ffffff'), ev.crit ? 1.35 : 1, ev.crit);
+      if (ev.crit) floatText(u, 'CRIT!', '#ffcc33', 0.85);
+      await sleep(ev.kind === 'dot' ? 260 : 110);
+      break;
+    }
+    case 'heal': v.hp = ev.hp; floatText(u, `+${ev.amount}`, '#6dff9a', 1); await sleep(90); break;
+    case 'text': floatText(u, ev.text, ev.color, 0.8); await sleep(70); break;
+    case 'passive': floatText(u, ev.name, '#ffd36b', 0.8); v.glow = 0.7; tween(v, { glow: 0 }, 600); await sleep(160); break;
+    case 'fx': {
+      v.fx = ev.fx; if (ev.barrier != null) v.barrier = ev.barrier;
+      if (ev.op === 'add') { const d = EFFECTS[ev.id]; floatText(u, d.name, d.kind === 'buff' ? '#7dffa8' : '#ff8a7a', 0.72); await sleep(60); }
+      break;
+    }
+    case 'ko': {
+      v.hp = 0; v.barrier = 0; v.fx = []; v.ko = true; v.flash = 1;
+      floatText(u, 'KO', '#ff4d4d', 1.5, true);
+      tween(v, { alpha: 0.28, tilt: (u.team ? 1 : -1) * 1.35, oy: 0, ox: (u.team ? 20 : -20) }, 650);
+      renderOrder();
+      await sleep(420);
+      break;
+    }
+  }
+}
+function addLog(text, cls) {
+  const el = $('log'), d = document.createElement('div');
+  d.className = cls || ''; d.textContent = text; el.appendChild(d);
+  while (el.children.length > 80) el.removeChild(el.firstChild);
+  el.scrollTop = el.scrollHeight;
+}
+
+// --- HUD: turn order + abilities ---
+function renderOrder() {
+  if (!B) return;
+  const list = [B.current && B.current.alive ? B.current : null, ...B.predictOrder(CONFIG.TURN_PREVIEW)].filter(Boolean).slice(0, CONFIG.TURN_PREVIEW);
+  $('order').innerHTML = list.map((u, i) => {
+    const f = FACTIONS[u.faction];
+    return `<div class="oc ${i === 0 && u === B.current ? 'now' : ''}" style="--tc:${u.team ? FACTIONS[otherFaction(state.faction)].color : f.color}" title="${esc(u.name)}"><img src="${modelImage(u.id, 52, 52, 'portrait')}" alt=""><span>${i === 0 && u === B.current ? 'Now' : esc(u.name)}</span></div>`;
+  }).join('');
+}
+function renderAbilities() {
+  if (!B) return;
+  const u = B.current;
+  if (!u) { $('actor').innerHTML = ''; $('abtns').innerHTML = ''; $('adesc').textContent = ''; setPrompt(''); return; }
+  const mine = u.team === 0, waiting = input && input.unit === u;
+  const en = B.energy(u), em = B.energyMax();
+  $('actor').innerHTML = `<b style="color:${FACTIONS[u.faction].light}">${esc(u.name)}</b><span>${esc(u.role)}</span>
+    <span class="ebar" title="Energy"><i style="width:${en / em * 100}%"></i></span><span>${en}/${em}${B.shared() ? ' team' : ''}</span>`;
+  $('abtns').innerHTML = SLOTS.map((slot, i) => {
+    const ab = B.ability(u, slot); if (!ab) return '';
+    const why = B.whyNot(u, slot), cd = u.cds[slot] || 0;
+    const pips = ab.cost ? '<i></i>'.repeat(ab.cost) + ` ${ab.cost}` : `+${ab.energyGain || 0} energy`;
+    return `<button class="ab ${slot === 'ultimate' ? 'ult' : ''} ${waiting && input.slot === slot ? 'sel' : ''}" data-slot="${slot}" ${!waiting || why ? 'disabled' : ''} title="${esc(why || ab.desc)}">
+      <small>${i + 1} · ${SLOT_LABEL[slot]}</small><b>${esc(ab.name)}</b><span class="cost">${pips}</span>${cd ? `<span class="cd">cd ${cd}</span>` : ''}</button>`;
+  }).join('');
+  const sel = waiting ? B.ability(u, input.slot) : null;
+  const pas = ABILITIES[u.abilities.passive];
+  $('adesc').textContent = sel ? `${TARGET_LABEL[sel.target]}: ${sel.desc}` : (pas ? `Passive, ${pas.name}: ${pas.desc}` : '');
+  if (waiting) setPrompt(B.needsChoice(sel) ? `${u.name}: pick a target` : `${u.name}: tap a highlighted fighter or the button again`);
+  else if (auto && mine) setPrompt(`Auto: ${u.name} is thinking`);
+  else setPrompt(mine ? '' : `Enemy turn: ${u.name}`);
+}
+function setPrompt(t) { const p = $('prompt'); p.textContent = t; p.hidden = !t; }
+$('abtns').addEventListener('click', e => { const b = e.target.closest('[data-slot]'); if (b && !b.disabled) selectSlot(b.dataset.slot); });
+
+// --- controls ---
+function updateCtrls() {
+  $('b-auto').classList.toggle('on', auto); $('b-auto').setAttribute('aria-pressed', auto);
+  $('b-speed').textContent = speed + 'x';
+}
+$('b-auto').addEventListener('click', () => {
+  auto = !auto; store.set('auto', auto); updateCtrls();
+  if (auto && input && !paused) { const c = AI.choose(B, input.unit); const r = input.resolve; input = null; r(c); }
+  renderAbilities();
+});
+$('b-speed').addEventListener('click', () => { speed = speed >= 3 ? 1 : speed + 1; settings.speed = speed; store.set('settings', settings); updateCtrls(); });
+function setPause(p) { paused = p; $('pause').hidden = !p; if (p) $('p-resume').focus(); }
+$('b-pause').addEventListener('click', () => setPause(true));
+$('p-resume').addEventListener('click', () => setPause(false));
+$('p-restart').addEventListener('click', () => startBattle());
+$('p-team').addEventListener('click', () => { loopToken++; show('select'); });
+$('p-quit').addEventListener('click', () => { loopToken++; show('title'); });
+$('r-rematch').addEventListener('click', () => startBattle());
+$('r-team').addEventListener('click', () => show('select'));
+$('r-title').addEventListener('click', () => show('title'));
+document.addEventListener('keydown', e => {
+  if (state.screen !== 'battle') return;
+  if (e.key === 'Escape') { if ($('result').hidden) setPause(!paused); return; }
+  if (paused) return;
+  if (e.key >= '1' && e.key <= '3') selectSlot(SLOTS[+e.key - 1]);
+  else if (e.key === 'a' || e.key === 'A') $('b-auto').click();
+  else if (e.key === 'Enter' && input) { const ab = B.ability(input.unit, input.slot); const vt = B.validTargets(input.unit, input.slot); confirmTarget(B.needsChoice(ab) ? AI.target(B, input.unit, input.slot) : vt[0]); }
+});
+
+function showResult() {
+  const win = B.winner === 0, draw = B.winner === -1;
+  const t = $('res-title'); t.textContent = draw ? 'Draw' : win ? 'Victory' : 'Defeat'; t.className = draw ? '' : win ? 'win' : 'lose';
+  const pf = FACTIONS[state.faction], ef = FACTIONS[otherFaction(state.faction)];
+  $('res-sub').textContent = draw ? 'Nobody runs Brown Town today.' : `${(win ? pf : ef).name} take the block.`;
+  const mine = B.teams[0], mvp = B.units.reduce((m, x) => x.stats.dealt > m.stats.dealt ? x : m);
+  $('res-stats').innerHTML = `<div><b>${B.turn}</b>Turns</div><div><b>${mine.filter(x => x.alive).length}/${mine.length}</b>Standing</div><div><b>${esc(mvp.name)}</b>Top damage</div>`;
+  $('result').hidden = false; $('r-rematch').focus();
+}
+
+// --- canvas input ---
+function unitAt(px, py) {
+  if (!B) return null;
+  const wx = (px - OX) / S, wy = (py - OY) / S;
+  let best = null, bd = Infinity;
+  for (const u of B.units) {
+    if (!u.alive) continue;
+    const p = homePos(u), h = modelHeight(lookOf(u.id)) + 10, w = 40 * lookOf(u.id).width;
+    if (wx > p.x - w && wx < p.x + w && wy > p.y - h && wy < p.y + 12) { const d = Math.abs(wy - (p.y - h / 2)); if (d < bd) { bd = d; best = u; } }
+  }
+  return best;
+}
+cv.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); hover = unitAt(e.clientX - r.left, e.clientY - r.top); cv.style.cursor = hover && input && B.validTargets(input.unit, input.slot).includes(hover) ? 'pointer' : 'default'; });
+cv.addEventListener('pointerleave', () => { hover = null; });
+cv.addEventListener('click', e => { const r = cv.getBoundingClientRect(); const u = unitAt(e.clientX - r.left, e.clientY - r.top); if (u) confirmTarget(u); });
+
+// --- main loop ---
+let last = 0;
+function frame(ts) {
+  const dt = Math.min(50, ts - (last || ts)); last = ts;
+  if (running && !paused) update(dt * speed);
+  if (running) draw();
+  requestAnimationFrame(frame);
+}
+function update(dt) {
+  clock += dt;
+  for (const tm of timers.slice()) { tm.t -= dt; if (tm.t <= 0) { timers.splice(timers.indexOf(tm), 1); tm.r(); } }
+  for (const tw of tweens.slice()) {
+    tw.t += dt; const k = tw.ease(Math.min(1, tw.t / tw.ms));
+    for (const p in tw.to) tw.obj[p] = tw.from[p] + (tw.to[p] - tw.from[p]) * k;
+    if (tw.t >= tw.ms) { tweens.splice(tweens.indexOf(tw), 1); tw.r(); }
+  }
+  for (const v of V.values()) { v.flash = Math.max(0, v.flash - dt / 220); v.shake = Math.max(0, v.shake - dt / 260); }
+  for (const f of floats) f.life -= dt;
+  floats = floats.filter(f => f.life > 0);
+  for (const p of projectiles) p.t += dt / p.ms;
+  projectiles = projectiles.filter(p => p.t < 1);
+}
+function draw() {
+  const c = ctx;
+  c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (arena) c.drawImage(arena, 0, 0, CW, CH); else { c.fillStyle = '#17110d'; c.fillRect(0, 0, CW, CH); }
+  if (!B) return;
+  const valid = input ? B.validTargets(input.unit, input.slot) : [];
+  const order = B.units.slice().sort((a, b) => homePos(a).y - homePos(b).y);
+  // pass 1: ground rings + bodies
+  for (const u of order) {
+    const v = V.get(u.uid), p = homePos(u), dir = u.team ? -1 : 1, L = lookOf(u.id);
+    const shake = v.shake ? Math.sin(clock * 0.09) * 6 * v.shake : 0;
+    const bob = u.alive && !reduced() ? Math.sin(clock / 380 + v.phase) * 2.2 : 0;
+    const X = sx(p.x + v.ox + shake), Y = sy(p.y + v.oy);
+    c.save(); c.translate(X, Y); c.scale(S, S);
+    // shadow
+    c.fillStyle = `rgba(0,0,0,${0.45 * v.alpha})`; c.beginPath(); c.ellipse(0, 0, 34 * L.width, 9, 0, 0, 7); c.fill();
+    // rings: valid target (pulse), hover, active fighter
+    if (u.alive && valid.includes(u)) {
+      const pul = 0.5 + 0.5 * Math.sin(clock / 160);
+      c.strokeStyle = hover === u ? '#ffffff' : `rgba(255,210,63,${0.55 + pul * 0.45})`; c.lineWidth = hover === u ? 4 : 3;
+      c.beginPath(); c.ellipse(0, 0, 40 * L.width, 12, 0, 0, 7); c.stroke();
+    }
+    if (u === B.current && u.alive) {
+      c.strokeStyle = FACTIONS[u.faction].light; c.lineWidth = 3; c.setLineDash([6, 5]); c.lineDashOffset = -clock / 40;
+      c.beginPath(); c.ellipse(0, 0, 46 * L.width, 14, 0, 0, 7); c.stroke(); c.setLineDash([]);
+    }
+    if (v.glow > 0.01) { const gg = c.createRadialGradient(0, -50, 4, 0, -50, 90); gg.addColorStop(0, `rgba(255,236,170,${0.5 * v.glow})`); gg.addColorStop(1, 'rgba(255,236,170,0)'); c.fillStyle = gg; c.fillRect(-90, -140, 180, 180); }
+    c.globalAlpha = v.alpha;
+    c.translate(0, bob); c.rotate(v.tilt); c.scale(dir, 1);
+    drawModel(c, u.id, { flash: v.flash, arm: v.arm, ko: v.ko, t: clock, dir });
+    c.restore();
+  }
+  // pass 2: overlays (icons, name, bars) drawn on top of every body
+  const os = clamp(S, 0.62, 1.25);
+  for (const u of order) {
+    if (!u.alive) continue;
+    const v = V.get(u.uid), p = homePos(u), L = lookOf(u.id);
+    const X = sx(p.x + v.ox), top = sy(p.y + v.oy - modelHeight(L) - 6);
+    const bw = 74 * os, bh = 8 * os;
+    let y = top - bh - 6 * os;
+    // energy pips (per-fighter mode)
+    if (!B.shared()) {
+      const n = CONFIG.ENERGY_MAX, gw = bw / n;
+      for (let i = 0; i < n; i++) { c.fillStyle = i < u.energy ? '#3cc8e8' : 'rgba(0,0,0,.55)'; c.fillRect(X - bw / 2 + i * gw + 0.5, y + bh + 2, gw - 1, 3 * os); }
+    }
+    // health bar with barrier overlay
+    c.fillStyle = 'rgba(0,0,0,.7)'; rr(c, X - bw / 2 - 1.5, y - 1.5, bw + 3, bh + 3, 3); c.fill();
+    const hp = clamp(v.hp / u.maxHp, 0, 1), br = clamp(v.barrier / u.maxHp, 0, 1);
+    c.fillStyle = hp > 0.5 ? '#4fd06b' : hp > 0.25 ? '#e8c23a' : '#e2453a'; c.fillRect(X - bw / 2, y, bw * hp, bh);
+    if (br > 0) { c.fillStyle = 'rgba(235,245,255,.92)'; const bx = Math.min(X - bw / 2 + bw * hp, X + bw / 2 - bw * br); c.fillRect(bx, y, bw * br, bh * 0.6); }
+    // name
+    c.font = `800 ${Math.round(13 * os)}px system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'bottom';
+    c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.85)'; c.strokeText(u.name, X, y - 3);
+    c.fillStyle = u.team ? '#ffd3a8' : '#d3e2ff'; c.fillText(u.name, X, y - 3);
+    // effect icons above the name, wrapping upward
+    const is = 16 * os, per = 5, fx = v.fx || [];
+    fx.forEach((e, i) => {
+      const row = Math.floor(i / per), col = i % per, cnt = Math.min(per, fx.length - row * per);
+      drawIcon(c, X - (cnt - 1) * (is + 2) / 2 + col * (is + 2), y - 13 * os - 6 - is / 2 - row * (is + 2), is, e);
+    });
+    // active marker
+    if (u === B.current) {
+      const ay = y - 13 * os - 10 - Math.ceil(fx.length / per) * (is + 2) - 4 + Math.sin(clock / 200) * 3;
+      c.fillStyle = '#ffd23f'; c.beginPath(); c.moveTo(X - 7, ay - 9); c.lineTo(X + 7, ay - 9); c.lineTo(X, ay); c.fill();
+    }
+  }
+  // projectiles
+  for (const pr of projectiles) {
+    const k = easeInOut(Math.min(1, pr.t)), x = sx(pr.x0 + (pr.x1 - pr.x0) * k), y = sy(pr.y0 + (pr.y1 - pr.y0) * k - Math.sin(k * Math.PI) * 30);
+    c.fillStyle = pr.col; c.globalAlpha = 0.35; c.beginPath(); c.arc(x, y, 11 * S, 0, 7); c.fill();
+    c.globalAlpha = 1; c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, 5 * S, 0, 7); c.fill();
+  }
+  // floating numbers and words
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (const f of floats) {
+    const k = 1 - f.life / f.max, y = sy(f.y) - k * 46 * os, a = Math.min(1, f.life / 300);
+    const sz = Math.round(18 * os * f.size * (f.big && k < 0.15 ? 1 + (0.15 - k) * 3 : 1));
+    c.font = `900 ${sz}px "Arial Black",Impact,sans-serif`;
+    c.globalAlpha = a; c.lineWidth = Math.max(3, sz * 0.18); c.strokeStyle = 'rgba(0,0,0,.9)'; c.strokeText(f.text, sx(f.x), y);
+    c.fillStyle = f.color; c.fillText(f.text, sx(f.x), y);
+  }
+  c.globalAlpha = 1;
+}
+requestAnimationFrame(frame);
+
+// --- resize handling ---
+let rzT = 0;
+const onResize = () => { clearTimeout(rzT); rzT = setTimeout(() => { if (state.screen === 'title') drawTitle($('title-cv')); if (state.screen === 'battle') resize(); }, 80); };
+window.addEventListener('resize', onResize);
+const stageObserver = new ResizeObserver(onResize); stageObserver.observe($('stage'));
+
+// --- boot (keeps faction/squad across live reloads of the artifact) ---
+function boot(data) {
+  data = data || {};
+  if (data.faction && FACTIONS[data.faction]) state.faction = data.faction;
+  if (Array.isArray(data.squad)) state.squad = data.squad;
+  show(data.screen === 'select' || data.screen === 'settings' ? data.screen : 'title');
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({ screen: state.screen, faction: state.faction, squad: state.squad }));
+if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
+
+// Debug / balancing handle: open the console and try BT.simulate(['dhruv','pranav','ayaan','gaddis_recruit'], ['arham','kunsh','kush','ritwik'], 200)
+window.BT = { CONFIG, FACTIONS, EFFECTS, ABILITIES, CHARACTERS, Battle, AI, simulate, get battle() { return B; },
+  screenOf(u) { const p = homePos(u), r = cv.getBoundingClientRect(); return { x: r.left + sx(p.x), y: r.top + sy(p.y - 50) }; } };
+})();
+</script>
+</body>
+</html>
