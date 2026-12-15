@@ -300,13 +300,15 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
    The `model` field describes the placeholder 3D look (built from primitives):
      type:   'humanoid'                      (a builder in MODELS, ART section)
      build:  'lean' | 'average' | 'athletic' | 'bulky' | 'heavy'
-     height: 1 = about 1.8 m
-     skin, shoes, accent: '#rrggbb'
+     height: 1 = about 1.9 m (heroic proportions)
+     skin, shoes, accent, eyes: '#rrggbb'   (eyes = iris colour)
      hair:   { style: 'short'|'buzz'|'spiky'|'curly'|'long'|'cap'|'capback'|'beanie'|'hood'|'bald', color }
      top:    { style: 'tee'|'tank'|'hoodie'|'jacket'|'vest', color, trim }
      bottom: { style: 'jeans'|'joggers'|'cargo'|'shorts', color }
      gear:   'blaster'|'slingshot'|'tray'|'lid'|'bottle'|'wraps'|'gloves'|'pillow'|'megaphone'|'extinguisher'|'none'
      extras: ['headband','glasses','shades','chain','backpack','shoulderpads','mask','sleepmask','scarf','beard','hivis']
+   Art style: anime / comic cel shading. Look for CEL SHADING in the ART section:
+   toonRamp() sets the light bands, RIM_GLSL the rim light, TOON.px the ink line width.
    To use a real model later, add a builder to MODELS that returns the rig
    contract (see the comment above MODELS) and set model.type to its name.
 
@@ -1280,7 +1282,7 @@ const LINEARISED = typeof WeakSet !== 'undefined' ? new WeakSet() : null;
 function linearise(root) {
   root.traverse(o => {
     const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
-    for (const m of ms) if (m.isMeshStandardMaterial && !LINEARISED.has(m)) { m.color.convertSRGBToLinear(); LINEARISED.add(m); }
+    for (const m of ms) if ((m.isMeshStandardMaterial || m.isMeshToonMaterial) && !LINEARISED.has(m)) { m.color.convertSRGBToLinear(); LINEARISED.add(m); }
   });
 }
 
@@ -1333,6 +1335,55 @@ function ringTex(kind) {
   const t = canvasTex(c, false); TEX[kind] = t; return t;
 }
 
+// ------------------------------------------------------------ CEL SHADING ---
+// Fighters use an anime / comic look: hard light bands (toon ramp), a crisp rim
+// light and black ink outlines (inverted hull pushed out along the normals).
+const TOON = { ramp: null, rim: { value: null }, ink: null, vh: { value: 720 }, px: { value: 2.3 } };   // vh = view height in px, px = line width
+function toonRamp() {
+  if (TOON.ramp) return TOON.ramp;
+  // dotNL -1..1 mapped across 8 texels: deep shadow, a thin core-shadow band, full light
+  const t = new THREE.DataTexture(new Uint8Array([60, 60, 60, 60, 210, 255, 255, 255]), 8, 1, THREE.LuminanceFormat);
+  t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
+  TOON.rim.value = new THREE.Color(1, 0.93, 0.85);
+  return (TOON.ramp = t);
+}
+const RIM_GLSL = `
+  float rimF = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+  outgoingLight *= 0.88;
+  outgoingLight = max(mix(vec3(dot(outgoingLight, vec3(0.299, 0.587, 0.114))), outgoingLight, 1.22), 0.0);   // punchier colour
+  outgoingLight += rimCol * smoothstep(0.62, 0.7, rimF) * (0.22 + 0.5 * diffuseColor.rgb);
+  gl_FragColor = vec4( outgoingLight, diffuseColor.a );`;
+function toonMat(color, side) {
+  const m = new THREE.MeshToonMaterial({ color, gradientMap: toonRamp() });
+  if (side) m.side = side;
+  m.onBeforeCompile = sh => {
+    sh.uniforms.rimCol = TOON.rim;
+    sh.fragmentShader = 'uniform vec3 rimCol;\n' + sh.fragmentShader
+      // less flat ambient, stronger key light = clearer cel shadow shapes
+      .replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;',
+               'vec3 outgoingLight = reflectedLight.directDiffuse * 1.25 + reflectedLight.indirectDiffuse * 0.5 + totalEmissiveRadiance;')
+      .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', RIM_GLSL);
+  };
+  return m;
+}
+// Ink outline material (one clone per fighter so it can fade on KO).
+function inkMat() {
+  if (!TOON.ink) TOON.ink = new THREE.ShaderMaterial({
+    uniforms: { px: TOON.px, vh: TOON.vh, opacity: { value: 1 } },
+    vertexShader: `uniform float px; uniform float vh;
+      void main() {
+        vec3 n = normalize(normalMatrix * normal);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        // push out by a constant number of screen pixels (comic ink line), capped for close-ups
+        mv.xyz += n * min(px * -mv.z * 2.0 / (projectionMatrix[1][1] * vh), 0.03);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `uniform float opacity; void main() { gl_FragColor = vec4(0.05, 0.035, 0.06, opacity); }`,
+    side: THREE.BackSide,
+  });
+  const m = TOON.ink.clone(); m.uniforms.px = TOON.px; m.uniforms.vh = TOON.vh; return m;
+}
+
 // ------------------------------------------------------------- GEOMETRIES ---
 const G = {};
 function geoms() {
@@ -1346,7 +1397,7 @@ function geoms() {
   G.torus = new THREE.TorusGeometry(1, 0.16, 8, 28);
   G.ring = new THREE.TorusGeometry(1, 0.07, 6, 32);
   G.plane = new THREE.PlaneGeometry(1, 1);
-  const P = [[0.001, -0.02], [0.74, -0.02], [0.8, 0.04], [0.76, 0.14], [0.8, 0.24], [0.92, 0.34], [1.0, 0.43], [0.97, 0.5], [0.78, 0.55], [0.4, 0.585], [0.001, 0.595]];
+  const P = [[0.001, -0.02], [0.72, -0.02], [0.77, 0.04], [0.68, 0.15], [0.74, 0.24], [0.92, 0.34], [1.08, 0.44], [1.05, 0.51], [0.84, 0.56], [0.42, 0.592], [0.001, 0.6]];
   G.torso = new THREE.LatheGeometry(P.map(p => new THREE.Vector2(p[0], p[1])), 26);
   return G;
 }
@@ -1381,17 +1432,24 @@ const GEAR_STANCE = { blaster: 'aimer', slingshot: 'aimer', megaphone: 'aimer', 
      stance: key into STANCES }                                                         */
 const MODELS = {
   humanoid(id, L) {
-    const g = geoms(), k = L.height || 1, b = BUILDS[L.build] || BUILDS.average, mats = [];
-    const M = (c, r = 0.82, m = 0, side) => { const x = new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }); if (side) x.side = side; mats.push(x); return x; };
+    const g = geoms(), k = L.height || 1, b = BUILDS[L.build] || BUILDS.average, mats = [], ink = inkMat();
+    // (roughness/metal args are kept so swapping back to MeshStandardMaterial is a one-line change)
+    const M = (c, r, m, side) => { const x = toonMat(c, side); mats.push(x); return x; };
+    let inkOn = true;                                     // face details are drawn without outlines
     const top = L.top || {}, bot = L.bottom || {}, hair = L.hair || {}, ex = L.extras || [];
     const mSkin = M(L.skin || '#a8714c', 0.6), mTop = M(top.color || '#555', 0.88), mTrim = M(top.trim || L.accent || '#ddd', 0.8),
       mBot = M(bot.color || '#2b3445', 0.92), mShoe = M(L.shoes || '#eee', 0.55), mSole = M('#ece6dc', 0.9), mHair = M(hair.color || '#16110e', 0.95),
       mDark = M('#141114', 0.45), mAcc = M(L.accent || '#fff', 0.55), mWhite = M('#f3f0ea', 0.45), mLip = M('#5c2c24', 0.7);
-    const P = (geo, mat, parent, pos, scl, rot) => { const m = new THREE.Mesh(geo, mat); if (pos) m.position.set(pos[0], pos[1], pos[2]); if (scl) m.scale.set(scl[0], scl[1], scl[2]); if (rot) m.rotation.set(rot[0], rot[1], rot[2]); m.castShadow = true; parent.add(m); return m; };
+    const P = (geo, mat, parent, pos, scl, rot) => {
+      const m = new THREE.Mesh(geo, mat); if (pos) m.position.set(pos[0], pos[1], pos[2]); if (scl) m.scale.set(scl[0], scl[1], scl[2]); if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
+      m.castShadow = true; parent.add(m);
+      if (inkOn && !mat.transparent) { const o = new THREE.Mesh(geo, ink); o.castShadow = false; o.userData.ink = true; m.add(o); }
+      return m;
+    };
     const Gp = (parent, pos) => { const o = new THREE.Group(); if (pos) o.position.set(pos[0], pos[1], pos[2]); parent.add(o); return o; };
     const R90 = Math.PI / 2;
     const root = new THREE.Group(), body = Gp(root), j = {};
-    const hipY = 0.95 * k;
+    const hipY = 1.02 * k;
     const hips = j.hips = Gp(body, [0, hipY, 0]);
     P(g.sph, mBot, hips, [0, 0.02 * k, 0], [b.ww * 1.08, 0.13 * k, b.cd * 0.95]);            // pelvis
     const spine = j.spine = Gp(hips, [0, 0.05 * k, 0]);
@@ -1418,18 +1476,25 @@ const MODELS = {
     if (ex.includes('hivis')) for (const y of [0.2, 0.36]) P(g.ring, M('#d9ff3a', 0.5), spine, [0, y * k, 0], [b.cw * 1.0, b.cd * 1.1, 0.35], [R90, 0, 0]);
     // neck + head
     P(g.cyl, mSkin, spine, [0, 0.6 * k, 0.005 * k], [b.neck, 0.1 * k, b.neck]);
-    const head = j.head = Gp(spine, [0, 0.63 * k, 0.01 * k]);
+    const head = j.head = Gp(spine, [0, 0.635 * k, 0.012 * k]); head.scale.setScalar(0.88);
     const hr = 0.112 * k, hc = 0.12 * k;
     P(g.sph, mSkin, head, [0, hc, 0], [hr * 0.93, hr * 1.1, hr * 1.0]);
-    P(g.sph, mSkin, head, [0, hc - 0.055 * k, 0.025 * k], [hr * 0.72, hr * 0.55, hr * 0.78]);   // jaw
+    P(g.sph, mSkin, head, [0, hc - 0.058 * k, 0.03 * k], [hr * 0.6, hr * 0.56, hr * 0.7]);     // tapered jaw
+    P(g.sph, mSkin, head, [0, hc - 0.098 * k, 0.05 * k], [hr * 0.26, hr * 0.2, hr * 0.26]);    // pointed chin
+    for (const s of [1, -1]) P(g.sph, mSkin, head, [s * hr * 0.92, hc, -0.005 * k], [0.018 * k, 0.03 * k, 0.014 * k]);  // ears
+    inkOn = false;
+    const mIris = M(L.eyes || '#7a4a26'), mLash = M('#2a1712');
     for (const s of [1, -1]) {
-      P(g.sph, mSkin, head, [s * hr * 0.92, hc, -0.005 * k], [0.018 * k, 0.03 * k, 0.014 * k]);  // ears
-      P(g.sph, mWhite, head, [s * 0.038 * k, hc + 0.018 * k, hr * 0.9], [0.019 * k, 0.014 * k, 0.012 * k]);
-      P(g.sph, mDark, head, [s * 0.038 * k, hc + 0.018 * k, hr * 0.99], [0.009 * k, 0.011 * k, 0.006 * k]);
-      P(g.box, mHair, head, [s * 0.042 * k, hc + 0.046 * k, hr * 0.92], [0.046 * k, 0.012 * k, 0.014 * k], [0, 0, -s * 0.12]);
+      P(g.sph, mWhite, head, [s * 0.04 * k, hc + 0.014 * k, hr * 0.88], [0.025 * k, 0.019 * k, 0.012 * k]);        // eye white
+      P(g.sph, mIris, head, [s * 0.038 * k, hc + 0.012 * k, hr * 0.97], [0.0125 * k, 0.016 * k, 0.006 * k]);       // iris
+      P(g.sph, mDark, head, [s * 0.038 * k, hc + 0.012 * k, hr * 1.0], [0.006 * k, 0.009 * k, 0.004 * k]);         // pupil
+      P(g.sph, mWhite, head, [s * 0.034 * k, hc + 0.019 * k, hr * 1.02], [0.004 * k, 0.004 * k, 0.003 * k]);       // highlight
+      P(g.box, mLash, head, [s * 0.041 * k, hc + 0.03 * k, hr * 0.95], [0.05 * k, 0.0055 * k, 0.012 * k], [0, 0, s * 0.1]);   // upper lash
+      P(g.box, mHair, head, [s * 0.044 * k, hc + 0.06 * k, hr * 0.93], [0.046 * k, 0.009 * k, 0.014 * k], [0, 0, -s * 0.24]);  // angled brow
     }
-    P(g.sph, mSkin, head, [0, hc - 0.008 * k, hr * 0.98], [0.018 * k, 0.026 * k, 0.022 * k]);    // nose
-    P(g.box, mLip, head, [0, hc - 0.05 * k, hr * 0.99], [0.038 * k, 0.007 * k, 0.01 * k]);       // mouth
+    P(g.box, M(shade(L.skin || '#a8714c', -0.25)), head, [0.004 * k, hc - 0.012 * k, hr * 1.0], [0.008 * k, 0.03 * k, 0.012 * k], [0.2, 0, 0.05]); // nose ridge
+    P(g.box, mLip, head, [0, hc - 0.052 * k, hr * 0.97], [0.034 * k, 0.006 * k, 0.01 * k], [0, 0, 0.06]);     // smirk
+    inkOn = true;
     // hair
     const hs = hair.style || 'short';
     const cap = (mat, s = 1, yo = 0, sy = 1) => P(g.hemi, mat, head, [0, hc + 0.004 * k + yo, -0.008 * k], [hr * 1.0 * s, hr * 1.16 * s * sy, hr * 1.06 * s]);
@@ -1439,7 +1504,7 @@ const MODELS = {
     if (hs === 'spiky') {
       for (let i = 0; i < 11; i++) {
         const th = 0.12 + (i % 3) * 0.17, ph = i / 11 * TAU + 0.3, n = new THREE.Vector3(Math.sin(th) * Math.cos(ph) * 0.9, Math.cos(th), Math.sin(th) * Math.sin(ph) - 0.25).normalize();
-        const m = P(g.cone, mHair, head, [n.x * hr * 0.95, hc + n.y * hr * 1.05, n.z * hr * 0.95], [0.035 * k, 0.1 * k, 0.035 * k]);
+        const m = P(g.cone, mHair, head, [n.x * hr * 1.0, hc + n.y * hr * 1.1, n.z * hr * 0.98], [0.05 * k, 0.15 * k, 0.04 * k]);
         m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
       }
     }
@@ -1447,7 +1512,20 @@ const MODELS = {
       const th = 0.15 + (i % 3) * 0.32, ph = i / 18 * TAU * 3 + i;
       P(g.sph, mHair, head, [Math.sin(th) * Math.cos(ph) * hr * 1.0, hc + Math.cos(th) * hr * 1.15, Math.sin(th) * Math.sin(ph) * hr * 1.02 - 0.012 * k], [0.04 * k, 0.04 * k, 0.04 * k]);
     }
-    if (hs === 'long') P(g.sph, mHair, head, [0, hc - 0.07 * k, -0.05 * k], [hr * 0.98, hr * 1.55, hr * 0.62]);
+    if (hs === 'long') {
+      P(g.sph, mHair, head, [0, hc - 0.07 * k, -0.05 * k], [hr * 0.98, hr * 1.55, hr * 0.62]);
+      for (let i = 0; i < 7; i++) {                                   // flowing locks down the back
+        const a = (i / 6 - 0.5) * 2.4, len = (0.22 + (i % 3) * 0.05) * k;
+        P(g.cone, mHair, head, [Math.sin(a) * hr * 0.9, hc - 0.05 * k - len / 2, -Math.cos(a) * hr * 0.75], [0.05 * k, len, 0.035 * k], [Math.PI - 0.25, a * 0.25, Math.sin(a) * -0.35]);
+      }
+    }
+    if (['short', 'spiky', 'long'].includes(hs)) {                     // anime bangs over the forehead
+      for (let i = 0; i < 5; i++) {
+        const x = (i - 2) * 0.03 * k, len = (0.05 + (i % 2) * 0.022) * k;
+        P(g.cone, mHair, head, [x, hc + 0.09 * k - len * 0.25, hr * 0.84], [0.028 * k, len, 0.02 * k], [Math.PI - 0.55, 0, (i - 2) * 0.22]);
+      }
+      for (const s of [1, -1]) P(g.cone, mHair, head, [s * hr * 0.9, hc + 0.0 * k, hr * 0.3], [0.025 * k, 0.12 * k, 0.02 * k], [Math.PI, 0, s * 0.1]); // side locks
+    }
     if (hs === 'cap' || hs === 'capback') {
       const dir = hs === 'cap' ? 1 : -1;
       cap(mAcc, 1.07, 0.012 * k, 0.92);
@@ -1472,7 +1550,7 @@ const MODELS = {
       }
       if (x === 'mask') P(g.sph, M('#24262b', 0.8), head, [0, hc - 0.045 * k, 0.03 * k], [hr * 0.8, hr * 0.5, hr * 0.8]);
       if (x === 'sleepmask') P(g.box, mAcc, head, [0, hc + 0.075 * k, hr * 0.82], [hr * 1.75, 0.032 * k, 0.04 * k], [-0.3, 0, 0]);
-      if (x === 'beard') P(g.sph, mHair, head, [0, hc - 0.062 * k, 0.03 * k], [hr * 0.78, hr * 0.55, hr * 0.8]);
+      if (x === 'beard') { P(g.sph, mHair, head, [0, hc - 0.066 * k, 0.026 * k], [hr * 0.66, hr * 0.6, hr * 0.74]); inkOn = false; P(g.box, mLip, head, [0, hc - 0.052 * k, hr * 1.02], [0.03 * k, 0.006 * k, 0.01 * k]); inkOn = true; }
       if (x === 'chain') P(g.torus, M('#e8c25a', 0.25, 0.9), spine, [0, 0.52 * k, 0.03 * k], [b.neck * 2.3, b.neck * 2.5, 0.09], [R90 - 0.45, 0, 0]);
       if (x === 'scarf') { P(g.torus, mAcc, spine, [0, 0.56 * k, 0], [b.neck * 2.05, b.neck * 1.95, 0.45], [R90, 0, 0]); P(g.box, mAcc, spine, [b.cw * 0.25, 0.42 * k, b.cd * 0.98], [0.06 * k, 0.2 * k, 0.02 * k], [0, 0, 0.1]); }
       if (x === 'backpack') { P(g.box, mAcc, spine, [0, 0.33 * k, -b.cd - 0.065 * k], [b.cw * 1.25, 0.34 * k, 0.14 * k]); P(g.box, mDark, spine, [0, 0.24 * k, -b.cd - 0.14 * k], [b.cw * 1.0, 0.12 * k, 0.03 * k]);
@@ -1484,18 +1562,18 @@ const MODELS = {
     const foreMat = longSleeve ? mTop : mSkin;
     for (const s of [1, -1]) {
       const n = s > 0 ? 'L' : 'R';
-      const sh = j['sh' + n] = Gp(spine, [s * b.cw * 0.98, 0.47 * k, -0.005 * k]);
+      const sh = j['sh' + n] = Gp(spine, [s * b.cw * 1.06, 0.475 * k, -0.005 * k]);
       P(g.sph, top.style === 'tank' ? mSkin : sleeveMat, sh, [0, -0.01 * k, 0], [b.arm * 1.32, b.arm * 1.28, b.arm * 1.3]);
-      const ua = 0.29 * k;
+      const ua = 0.31 * k;
       P(limbGeo(b.arm, b.arm * 0.84, ua), upperMat, sh, [0, -ua / 2, 0]);
       if (top.style === 'tee' || top.style === 'vest') P(limbGeo(b.arm * 1.2, b.arm * 1.14, 0.13 * k), sleeveMat, sh, [0, -0.055 * k, 0]);
       if (ex.includes('shoulderpads')) P(g.sph, mAcc, sh, [s * 0.012 * k, 0.025 * k, 0], [b.arm * 2.05, b.arm * 1.35, b.arm * 2.05]);
       const el = j['el' + n] = Gp(sh, [0, -ua, 0]);
       P(g.sph, foreMat, el, [0, 0, 0], [b.fore * 1.12, b.fore * 1.12, b.fore * 1.12]);
-      const fa = 0.27 * k;
+      const fa = 0.285 * k;
       P(limbGeo(b.fore * 1.06, b.fore * 0.8, fa), foreMat, el, [0, -fa / 2, 0]);
       if (longSleeve) P(g.cyl, mTrim, el, [0, -fa + 0.025 * k, 0], [b.fore * 0.92, 0.035 * k, b.fore * 0.92]);
-      const hand = j['hand' + n] = Gp(el, [0, -fa - 0.005 * k, 0]);
+      const hand = j['hand' + n] = Gp(el, [0, -fa - 0.005 * k, 0]); hand.scale.setScalar(1.15);
       P(g.sph, mSkin, hand, [0, -0.036 * k, 0.006 * k], [0.043 * k, 0.058 * k, 0.031 * k]);
       P(g.sph, mSkin, hand, [s * -0.03 * k, -0.02 * k, 0.025 * k], [0.014 * k, 0.026 * k, 0.014 * k], [0.4, 0, -s * 0.5]); // thumb
     }
@@ -1504,14 +1582,14 @@ const MODELS = {
     for (const s of [1, -1]) {
       const n = s > 0 ? 'L' : 'R';
       const hip = j['hip' + n] = Gp(hips, [s * b.ww * 0.52, -0.02 * k, 0]);
-      const th = 0.44 * k;
+      const th = 0.475 * k;
       P(limbGeo(b.thigh, b.thigh * 0.76, th), shorts ? mSkin : mBot, hip, [0, -th / 2, 0]);
       if (shorts) P(limbGeo(b.thigh * 1.14, b.thigh * 1.02, th * 0.62), mBot, hip, [0, -th * 0.3, 0]);
       if (bot.style === 'cargo') P(g.box, M(shade(bot.color || '#555', -0.2), 0.9), hip, [s * b.thigh * 0.92, -th * 0.55, 0], [0.03 * k, 0.11 * k, 0.09 * k]);
       if (ex.includes('kneepads')) P(g.sph, mAcc, hip, [0, -th, b.thigh * 0.6], [b.thigh * 0.9, b.thigh * 1.0, b.thigh * 0.7]);
       const kn = j['knee' + n] = Gp(hip, [0, -th, 0]);
       P(g.sph, shorts ? mSkin : mBot, kn, [0, 0, 0], [b.thigh * 0.8, b.thigh * 0.8, b.thigh * 0.8]);
-      const sn = 0.42 * k;
+      const sn = 0.455 * k;
       P(limbGeo(b.shin * 1.12, b.shin * 0.78, sn), shorts ? mSkin : mBot, kn, [0, -sn / 2, 0]);
       if (shorts) P(g.cyl, mWhite, kn, [0, -sn + 0.07 * k, 0], [b.shin * 0.88, 0.09 * k, b.shin * 0.88]);
       if (bot.style === 'joggers') P(g.cyl, mTrim, kn, [0, -sn + 0.03 * k, 0], [b.shin * 0.86, 0.045 * k, b.shin * 0.86]);
@@ -1526,7 +1604,7 @@ const MODELS = {
     const gear = GEAR[L.gear];
     if (gear) { const r = gear({ P, Gp, g, M, j, k, b, L, mAcc, mDark, mWhite }); if (r && r.muzzle) muzzle = r.muzzle; }
     linearise(root);
-    return { root, body, j, hipY, k, mats, anchor, chest, muzzle, stance: GEAR_STANCE[L.gear] || 'default' };
+    return { root, body, j, hipY, k, mats, ink, anchor, chest, muzzle, stance: GEAR_STANCE[L.gear] || 'default' };
   },
 };
 
@@ -1596,7 +1674,7 @@ const JOINTS = ['spine', 'head', 'shL', 'elL', 'shR', 'elR', 'hipL', 'kneeL', 'h
 const SIDE = { shL: 1, hipL: 1, elL: 1, kneeL: 1, shR: -1, hipR: -1, elR: -1, kneeR: -1 };
 const STANCES = {
   default: { spine: [0.06, 0, 0], head: [-0.04, 0, 0], shL: [0.05, 0, 0.13], elL: [-0.35, 0, 0], shR: [0.05, 0, 0.13], elR: [-0.35, 0, 0],
-    hipL: [-0.08, 0, 0.07], kneeL: [0.14, 0, 0], hipR: [0.12, 0, 0.06], kneeR: [0.22, 0, 0], drop: 0.03 },
+    hipL: [-0.1, 0, 0.13], kneeL: [0.16, 0, 0], hipR: [0.14, 0, 0.11], kneeR: [0.24, 0, 0], drop: 0.035 },
   guard: { spine: [0.16, 0.15, 0], head: [-0.14, -0.15, 0], shL: [-0.72, 0.3, 0.26], elL: [-2.0, 0, 0], shR: [-0.5, 0.35, 0.3], elR: [-2.1, 0, 0],
     hipL: [-0.3, 0, 0.12], kneeL: [0.4, 0, 0], hipR: [0.25, 0, 0.1], kneeR: [0.38, 0, 0], drop: 0.08 },
   shield: { spine: [0.1, 0, 0], head: [-0.08, 0, 0], shL: [-0.55, 0.3, 0.12], elL: [-1.95, 0, 0], shR: [0.08, 0, 0.18], elR: [-0.45, 0, 0],
@@ -1697,6 +1775,7 @@ class Actor {
       m.emissive.setRGB(this.flashCol.r * fl * 0.85, this.flashCol.g * fl * 0.85, this.flashCol.b * fl * 0.85);
       if (this.fade < 0.995) { if (!m.transparent) { m.transparent = true; m.needsUpdate = true; } m.opacity = this.fade * (m.userData.op || 1); }
     }
+    if (this.ink) { if (this.fade < 0.995 && !this.ink.transparent) { this.ink.transparent = true; this.ink.needsUpdate = true; } this.ink.uniforms.opacity.value = this.fade; }
     if (this.blob) {
       const bo = this.barrier > 0 && alive ? 0.07 + Math.sin(t * 0.004) * 0.02 : 0;
       this.bubble.material.opacity = damp(this.bubble.material.opacity, bo, 6, dt); this.bubble.visible = this.bubble.material.opacity > 0.006;
@@ -1709,7 +1788,7 @@ class Actor {
       this.blob.material.opacity = 0.6 * this.fade;
     }
   }
-  dispose() { for (const m of this.mats) m.dispose(); this.root.traverse(o => { if (o.material && !this.mats.includes(o.material)) o.material.dispose(); }); }
+  dispose() { for (const m of this.mats) m.dispose(); if (this.ink) this.ink.dispose(); this.root.traverse(o => { if (o.material && !this.mats.includes(o.material)) o.material.dispose(); }); }
 }
 
 // ------------------------------------------------------------- PARTICLES ---
@@ -2074,8 +2153,8 @@ function portrait(id) {
     const P = W3.pr, a = new Actor(id, null, { indicators: false });
     a.update(3000, 0); a.root.rotation.y = 0.38;
     P.rim.color.set(f.light); P.scene.add(a.root);
-    const k = a.k; P.camera.position.set(0.22, 1.62 * k, 1.45); P.camera.lookAt(0, 1.52 * k, 0);
-    P.r.render(P.scene, P.camera);
+    const k = a.k; P.camera.position.set(0.24, 1.8 * k, 1.5); P.camera.lookAt(0, 1.68 * k, 0);
+    const vh0 = TOON.vh.value; TOON.vh.value = 192; P.r.render(P.scene, P.camera); TOON.vh.value = vh0;
     x.drawImage(P.r.domElement, 0, 0, 192, 192);
     P.scene.remove(a.root); a.dispose();
   } else {
@@ -2448,7 +2527,7 @@ function lobbyFrame(dt, t) {
     a.update(dt, t);
   }
   L.update(dt / 1000, t);
-  W3.r.render(L.scene, L.camera);
+  TOON.vh.value = GH; W3.r.render(L.scene, L.camera);
   // name plates
   const c = lobbyOv.getContext('2d'); c.setTransform(OVD, 0, 0, OVD, 0, 0); c.clearRect(0, 0, GW, GH);
   c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -2943,7 +3022,7 @@ function battleFrame(dtReal, t) {
   if (!reduced()) { pos.x += Math.sin(t * 0.00023) * 0.25; pos.y += Math.sin(t * 0.00031) * 0.12; }
   if (CAM.shake > 0) { const k = CAM.shake * CAM.shake * 0.22; pos.x += (Math.random() - 0.5) * k; pos.y += (Math.random() - 0.5) * k; }
   cam.position.copy(pos); cam.lookAt(look);
-  W3.r.render(S.scene, cam);
+  TOON.vh.value = GH; W3.r.render(S.scene, cam);
   drawOverlay(dt);
 }
 
