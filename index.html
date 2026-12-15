@@ -169,6 +169,36 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
   .ab{width:min(76px,20vw);height:min(76px,20vw)}
   #abtns{gap:7px}
 }
+/* ---------- Avani (guide / announcer) ---------- */
+#avani{position:fixed;top:10px;left:50%;transform:translateX(-50%);width:min(470px,calc(100vw - 24px));display:flex;gap:12px;align-items:center;z-index:30;padding:8px 24px 8px 8px;
+  background:linear-gradient(100deg,rgba(40,10,28,.97),rgba(16,10,13,.94) 60%);border-bottom:3px solid #ff5aa0;clip-path:polygon(0 0,100% 0,calc(100% - 16px) 100%,0 100%);filter:drop-shadow(0 6px 14px rgba(0,0,0,.6))}
+#avani.pop{animation:avIn .32s cubic-bezier(.2,1.4,.4,1)}
+@keyframes avIn{from{opacity:0;transform:translate(-50%,-22px)}to{opacity:1;transform:translate(-50%,0)}}
+#app[data-scr=battle] #avani{top:80px}
+#av-face{width:84px;height:84px;flex:none;align-self:flex-start;clip-path:polygon(14% 0,100% 0,86% 100%,0 100%);background:#2a0f1e}
+.av-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.av-name{display:flex;align-items:center;gap:8px}
+.av-name b{font:italic 900 22px/1 var(--disp);text-transform:uppercase;color:#ff7bb5;letter-spacing:.02em}
+.av-name small{font:italic 900 12px/1 var(--disp);text-transform:uppercase;color:var(--mute)}
+#av-mute{margin-left:auto;width:34px;height:30px;border:0;background:rgba(255,255,255,.08);color:var(--ink);display:grid;place-items:center;padding:0}
+#av-mute svg{width:18px;height:18px}
+#av-text{margin:0;font-size:15px;line-height:1.38;color:var(--ink);min-height:2.76em;cursor:default}
+.av-btns{display:flex;justify-content:flex-end;align-items:center;gap:12px}
+.av-btns[hidden]{display:none}
+#av-skip{border:0;background:none;color:var(--mute);font-size:13px;text-decoration:underline;padding:6px 2px}
+#av-next{border:0;min-height:36px;padding:6px 20px;font:italic 900 17px/1 var(--disp);text-transform:uppercase;color:#fff;background:linear-gradient(#ff5aa0,#b8226a);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+body.av-on #prompt{display:none}
+.ab.hint{border-color:#ffd23f;animation:hintP 1s ease-in-out infinite}
+@keyframes hintP{0%,100%{box-shadow:0 0 0 2px #ffd23f,0 0 10px rgba(255,210,63,.5),0 4px 0 #000}50%{box-shadow:0 0 0 4px #ffd23f,0 0 28px rgba(255,210,63,.9),0 4px 0 #000}}
+@media(max-width:760px),(max-aspect-ratio:1/1){
+  #app[data-scr=battle] #avani{top:62px;left:64px;right:8px;width:auto;transform:none}
+  #app[data-scr=battle] #avani.pop{animation:none}
+  #avani{gap:9px;padding:6px 18px 6px 6px}
+  #av-face{width:62px;height:62px}
+  .av-name b{font-size:18px}
+  #av-text{font-size:13.5px}
+}
+@media(prefers-reduced-motion:reduce){#avani.pop,.ab.hint{animation:none}}
 @media(prefers-reduced-motion:reduce){.title-ui{transition:none}#ult div{animation-duration:.01s}.ab{transition:none}}
 </style>
 </head>
@@ -181,6 +211,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     <h1 class="sr">Brown Town: Civil War</h1>
     <div class="title-ui">
       <button class="btn go" id="b-play">Play</button>
+      <button class="btn" id="b-tut">Tutorial</button>
       <button class="btn" id="b-team">Team Select</button>
       <button class="btn" id="b-settings">Settings</button>
       <small id="t-note">Prototype build: placeholder fighters and balance</small>
@@ -218,6 +249,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
       <label>Energy <select id="s-energy"><option value="per_character">Per fighter</option><option value="team_shared">Shared team pool</option></select></label>
       <label>Battle speed <select id="s-speed"><option value="1">1x</option><option value="2">2x</option><option value="3">3x</option></select></label>
       <label>Graphics <select id="s-quality"><option value="high">High (shadows, rain)</option><option value="low">Low (faster on phones)</option></select></label>
+      <label class="chk"><input type="checkbox" id="s-voice"> Avani's voice (spoken guide and announcer, uses your device's speech)</label>
       <label class="chk"><input type="checkbox" id="s-motion"> Reduce motion (no camera shake, rain or idle sway)</label>
       <button class="btn" id="s-clear">Forget saved team</button>
       <p class="hint" id="s-note">Settings are saved in this browser when storage is available.</p>
@@ -263,6 +295,16 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
       </div>
     </div>
   </section>
+
+  <!-- ================= AVANI: guide + announcer (shown on any screen) ================= -->
+  <div id="avani" hidden>
+    <canvas id="av-face" width="192" height="192" aria-hidden="true"></canvas>
+    <div class="av-body">
+      <div class="av-name"><b>Avani</b><small>Your guide</small><button id="av-mute" aria-label="Mute Avani's voice"></button></div>
+      <p id="av-text" aria-live="polite"></p>
+      <div class="av-btns" id="av-btns"><button id="av-skip">Skip tutorial</button><button id="av-next">Next</button></div>
+    </div>
+  </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -296,17 +338,20 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
         }
    2. Write the abilities in ABILITIES (see below). Passive is optional.
    3. Done: rosters, squad select, AI, portraits and battle pick it up.
+      (hidden: true keeps a character out of the rosters, like the tutorial's training dummy.)
 
    The `model` field describes the placeholder 3D look (built from primitives):
-     type:   'humanoid'                      (a builder in MODELS, ART section)
-     build:  'lean' | 'average' | 'athletic' | 'bulky' | 'heavy'
+     type:   'humanoid' | 'dummy'            (a builder in MODELS, ART section)
+     build:  'slim' | 'lean' | 'average' | 'athletic' | 'bulky' | 'heavy'
+     fem:    true for bigger eyes, eyeliner and softer brows;  lips: '#rrggbb'
      height: 1 = about 1.9 m (heroic proportions)
      skin, shoes, accent, eyes: '#rrggbb'   (eyes = iris colour)
      hair:   { style: 'short'|'buzz'|'spiky'|'curly'|'long'|'cap'|'capback'|'beanie'|'hood'|'bald', color }
      top:    { style: 'tee'|'tank'|'hoodie'|'jacket'|'vest', color, trim }
      bottom: { style: 'jeans'|'joggers'|'cargo'|'shorts', color }
-     gear:   'blaster'|'slingshot'|'tray'|'lid'|'bottle'|'wraps'|'gloves'|'pillow'|'megaphone'|'extinguisher'|'none'
-     extras: ['headband','glasses','shades','chain','backpack','shoulderpads','mask','sleepmask','scarf','beard','hivis']
+     gear:   'blaster'|'slingshot'|'tray'|'lid'|'bottle'|'dumbbell'|'wraps'|'gloves'|'pillow'|'megaphone'|'extinguisher'|'none'
+     extras: ['headband','glasses','shades','chain','backpack','shoulderpads','mask','sleepmask','scarf','beard','hivis',
+              'earrings','headset','bindi']
    Art style: anime / comic cel shading. Look for CEL SHADING in the ART section:
    toonRamp() sets the light bands, RIM_GLSL the rim light, TOON.px the ink line width.
    To use a real model later, add a builder to MODELS that returns the rig
@@ -319,14 +364,16 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
      name: 'Shown Name', desc: 'Tooltip text',
      target: 'enemy' | 'splash' | 'all_enemies' | 'random' | 'ally' | 'all_allies' | 'self',
      hits: 3,               // only for target 'random': how many random picks
-     anim: 'melee' | 'ranged' | 'support',
-     icon: 'fist',          // optional tile glyph: fist burst target shield heal zzz drop dice wave swirl
+     anim: 'melee' | 'ranged' | 'support' | 'drink' | 'none',
+     icon: 'fist',          // optional tile glyph: fist burst target shield heal zzz drop dice wave swirl dumbbell bottle
      fx: '#ff3355',         // optional projectile/impact colour (default: character accent)
      cost: 2, cooldown: 2, energyGain: 1,
      steps: [ ...run in order... ],
    }
    Steps (each `to` defaults to the ability's targets):
      { do:'damage', mult:1.2, hits:1, splash:0.5, pierce:0.3,
+       split:0.5,                                // share of the hit dealt to every other enemy
+       friends:{ ids:['kush'], mult:0.5 },       // softer on these characters
        bonusPerStack:{ effect:'bleed', mult:0.3 } }
      { do:'apply',   effect:'stun', duration:1, chance:0.5, value:0.2, to:'primary' }
      { do:'heal',    pct:0.2, to:'all_allies' }          // % of the target's max HP
@@ -356,10 +403,18 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
    }
    Then use it from any ability with { do:'apply', effect:'my_effect' }.
    Add a glyph to ICONS (ART section) if you want a new icon shape.
+
+   ---------------------------------------------------------------------------
+   AVANI (guide + announcer) AND THE TUTORIAL
+   ---------------------------------------------------------------------------
+   GUIDE (DATA) holds her portrait colours, voice preferences and announcer lines.
+   TUTORIAL (DATA) is the script: intro lines, one step per player turn
+   ({ slot, energy, say, after }), dummy-turn quips and outro lines.
+   Her voice is the browser's speechSynthesis (no audio files); it can be muted
+   from her panel or in Settings. Code: AVANI and TUTORIAL in the UI section.
    ============================================================================= */
 (() => {
 'use strict';
-
 
 /* =============================================================================
    1. DATA
@@ -420,6 +475,10 @@ const EFFECTS = {
   blind:         { name: 'Blind',         kind: 'debuff', icon: 'blind',  duration: 1, flags: { blind: true } }, // next attack misses
   ability_block: { name: 'Ability Block', kind: 'debuff', icon: 'block',  duration: 1, flags: { abilityBlock: true } },
   heal_block:    { name: 'Heal Block',    kind: 'debuff', icon: 'noheal', duration: 2, flags: { healBlock: true } },
+  // ---- character-specific ----
+  // Stackable buffs multiply their mods by the stack count (2 bottles = 2 stacks).
+  party_time:    { name: 'Party Time',    kind: 'buff',   icon: 'bottle', duration: 3, stackable: true, maxStacks: 2,
+                   mods: { damage: +0.35, crit: +0.10 } },
 };
 
 // ------------------------------------------------------------- ABILITIES ----
@@ -515,21 +574,23 @@ const ABILITIES = {
     desc: 'When hit, 25% chance to Slow the attacker (1).',
     steps: [{ do: 'apply', effect: 'slow', duration: 1, to: 'attacker' }] },
 
-  // ======== VAIBHAV (Avagads, Protector) ========
-  vaibhav_basic: { name: 'Shoulder Bump', target: 'enemy', anim: 'melee', energyGain: 1,
-    desc: '90% damage. 50% chance of Offense Down (1).',
-    steps: [{ do: 'damage', mult: 0.9 }, { do: 'apply', effect: 'offense_down', duration: 1, chance: 0.5 }] },
-  vaibhav_special: { name: 'I Got This', target: 'self', anim: 'support', cost: 2, cooldown: 3,
-    desc: 'Gain Taunt (2), Defense Up (2) and Barrier (15% max HP).',
-    steps: [{ do: 'apply', effect: 'taunt', duration: 2 }, { do: 'apply', effect: 'defense_up', duration: 2 },
-            { do: 'apply', effect: 'barrier', value: 0.15 }] },
-  vaibhav_ult: { name: 'Human Shield Wall', target: 'all_allies', anim: 'support', cost: 6,
-    desc: 'All allies gain Defense Up (2) and Deflect (1). Self gains Taunt (2) and Immunity (2).',
-    steps: [{ do: 'apply', effect: 'defense_up', duration: 2 }, { do: 'apply', effect: 'deflect', duration: 1 },
-            { do: 'apply', effect: 'taunt', duration: 2, to: 'self' }, { do: 'apply', effect: 'immunity', duration: 2, to: 'self' }] },
+  // ======== VAIBHAV (Avagads, Brawler) ========
+  // TODO: team-up with Namish (details to come)
+  vaibhav_basic: { name: 'Optimal Sets', target: 'enemy', anim: 'melee', energyGain: 1, icon: 'dumbbell',
+    desc: '110% damage. Perfect form, every rep, straight to the face.',
+    steps: [{ do: 'damage', mult: 1.1 }] },
+  vaibhav_special: { name: 'Claude', target: 'enemy', anim: 'melee', cost: 2, cooldown: 2, icon: 'burst',
+    desc: '140% damage to the target, then 50% of it splits to every other enemy. Kush, Kunsh and Namish only take half from it.',
+    steps: [{ do: 'damage', mult: 1.4, split: 0.5, friends: { ids: ['kush', 'kunsh', 'namish'], mult: 0.5 } }] },
+  vaibhav_ult: { name: 'Party Time', target: 'self', anim: 'drink', cost: 6, icon: 'bottle',
+    desc: 'Downs two unmarked bottles: 2 stacks of Party Time (3), each +35% damage and +10% crit chance. Gains 40% turn meter.',
+    steps: [{ do: 'apply', effect: 'party_time', duration: 3 }, { do: 'apply', effect: 'party_time', duration: 3 },
+            { do: 'tm', amount: 0.4, to: 'self' }] },
   vaibhav_passive: { name: 'Not On My Watch', trigger: 'allyKO',
     desc: 'When an ally is KO\'d: gain Taunt (2) and Defense Up (2).',
     steps: [{ do: 'apply', effect: 'taunt', duration: 2, to: 'self' }, { do: 'apply', effect: 'defense_up', duration: 2, to: 'self' }] },
+
+  dummy_idle: { name: 'Stand There', target: 'self', anim: 'none', desc: 'Does absolutely nothing.', steps: [] },
 
   // ======== KUSH (Avagads, Brawler) ========
   kush_basic: { name: 'Knuckle Sandwich', target: 'enemy', anim: 'melee', energyGain: 1,
@@ -633,13 +694,13 @@ const CHARACTERS = {
       bottom: { style: 'joggers', color: '#4a3570' }, gear: 'pillow', extras: ['sleepmask'] },
     stats: { hp: 3900, damage: 420, armor: 220, focus: 300, resist: 190, speed: 126, crit: 0.15, critDmg: 1.5, barrier: 0 },
     abilities: { basic: 'kunsh_basic', special: 'kunsh_special', ultimate: 'kunsh_ult', passive: 'kunsh_passive' } },
-  vaibhav: { name: 'Vaibhav', faction: 'avagads', role: 'Protector',
+  vaibhav: { name: 'Vaibhav', faction: 'avagads', role: 'Brawler',
     // TODO: describe character
-    bio: 'Placeholder: a wall with opinions.',
-    model: { type: 'humanoid', build: 'heavy', height: 1.08, skin: '#93603e', shoes: '#1e1e1e', accent: '#3a3a3a',
-      hair: { style: 'short', color: '#100c0a' }, top: { style: 'vest', color: '#b9561a', trim: '#2b2b2b' },
-      bottom: { style: 'cargo', color: '#3b3a36' }, gear: 'lid', extras: ['beard', 'shoulderpads'] },
-    stats: { hp: 5600, damage: 300, armor: 420, focus: 130, resist: 250, speed: 95, crit: 0.1, critDmg: 1.5, barrier: 500 },
+    bio: 'Gym rat. Never skips a set, never says what is in the bottles.',
+    model: { type: 'humanoid', build: 'heavy', height: 1.08, skin: '#93603e', shoes: '#1e1e1e', accent: '#ffd23f',
+      hair: { style: 'short', color: '#100c0a' }, top: { style: 'tank', color: '#b9561a', trim: '#2b2b2b' },
+      bottom: { style: 'joggers', color: '#2f2f35' }, gear: 'dumbbell', extras: ['beard'] },
+    stats: { hp: 6200, damage: 450, armor: 400, focus: 130, resist: 220, speed: 100, crit: 0.12, critDmg: 1.55, barrier: 0 },
     abilities: { basic: 'vaibhav_basic', special: 'vaibhav_special', ultimate: 'vaibhav_ult', passive: 'vaibhav_passive' } },
   kush: { name: 'Kush', faction: 'avagads', role: 'Brawler',
     // TODO: describe character
@@ -665,8 +726,64 @@ const CHARACTERS = {
       bottom: { style: 'cargo', color: '#3c3f47' }, gear: 'extinguisher', extras: ['hivis', 'glasses'] },
     stats: { hp: 4100, damage: 430, armor: 210, focus: 280, resist: 200, speed: 124, crit: 0.15, critDmg: 1.5, barrier: 0 },
     abilities: { basic: 'namish_basic', special: 'namish_special', ultimate: 'namish_ult', passive: 'namish_passive' } },
+
+  // ======================= TUTORIAL ONLY (hidden: not in rosters) =======================
+  training_dummy: { name: 'Training Dummy', faction: 'gaddis', role: 'Dummy', hidden: true,
+    bio: 'Has never won a fight. Has never lost its composure either.',
+    model: { type: 'dummy' },
+    stats: { hp: 6500, damage: 0, armor: 0, focus: 0, resist: 0, speed: 70, crit: 0, critDmg: 1, barrier: 0 },
+    abilities: { basic: 'dummy_idle' } },
 };
 
+// ----------------------------------------------------------------- GUIDE ----
+// Avani: the guide and announcer. Her portrait is drawn in 2D from the `look` colours.
+// Her voice uses the browser's built-in speech (no audio files); it prefers an Indian English female voice and falls back to any English voice.
+// Line templates: {a} {b} {team} {name} {ability} are filled in by the game.
+const GUIDE = {
+  name: 'Avani', title: 'Your guide',
+  // colours of her drawn portrait (see drawAvani)
+  look: { skin: '#b9784b', skinShade: '#8f5534', skinLine: '#7a4128', hair: '#140b0a', hairShine: '#4b3340', eyes: '#5a3018',
+    lips: '#b8385a', jacket: '#8a1f47', jacketShade: '#5e1230', trim: '#ffcf5a' },
+  voice: { langs: ['en-IN', 'hi-IN'], prefer: ['neerja', 'heera', 'swara', 'veena', 'lekha', 'kajal', 'aditi', 'raveena', 'isha', 'priya', 'female'],
+           fallback: ['samantha', 'zira', 'aria', 'jenny', 'serena', 'tessa', 'karen', 'moira', 'fiona', 'female'], pitch: 1.08, rate: 1.04 },
+  lines: {
+    start: ['Round one! {a} versus {b}. Fight!', '{a} against {b}. Let\'s go!', 'It\'s {a} versus {b}. Make it count!'],
+    ult: ['{name} is going all out! {ability}!', 'Ultimate! {ability}!', 'Here it comes: {ability}!'],
+    ko: ['{name} is down!', '{name} hits the pavement!', 'And {name} is out!'],
+    win: ['{team} take the block!', 'That\'s a win for {team}!'],
+    lose: ['{team} take this one. Run it back!', 'Ouch. {team} win this round.'],
+    selectTip: 'Pick a crew at the top, then tap fighters to put them on stage. Hit Ready when your squad is full.',
+  },
+};
+
+// -------------------------------------------------------------- TUTORIAL ----
+// Played the first time you press Play (and from the title's Tutorial button).
+// Each step locks the ability tiles to `slot` ('any' = all), tops up energy if needed,
+// then Avani says `say`; after the move she says `after`.
+const TUTORIAL = {
+  player: ['vaibhav'], enemy: ['training_dummy'],
+  intro: [
+    'Hey, welcome to Brown Town! I\'m Avani. I\'ll be your guide, and I call every fight around here.',
+    'Two crews run these streets: the Gaddis and the Avagads. Before you pick a side, let\'s warm up.',
+    'This is Vaibhav. Big guy, bigger gym membership. And that is a training dummy. It won\'t hit back. Probably.',
+    'The portraits in the top corner show the turn order. Faster fighters get more turns.',
+  ],
+  steps: [
+    { slot: 'basic', say: 'Your move! Tap Optimal Sets, then tap the dummy.',
+      after: 'Perfect form! Basic attacks build energy. See the blue diamonds under his name?' },
+    { slot: 'special', energy: 2, say: 'Specials cost energy. Try Claude: tap it, then tap the dummy.',
+      after: 'With a crowd, Claude splits damage to everyone else too. Easy on Kush, Kunsh and Namish, though. Those are his boys.' },
+    { slot: 'ultimate', energy: 6, say: 'Energy\'s full. Time for his ultimate: Party Time! Tap it, then tap Vaibhav.',
+      after: 'Two unmarked bottles. I am not asking. That green icon over his head is a buff: his damage is way up.' },
+    { slot: 'any', say: 'Now finish that dummy off!', again: 'Keep going, it\'s almost done!' },
+  ],
+  dummyTurn: ['The dummy is... just standing there.', 'Still standing there. Committed to the bit.', 'The dummy is having a quiet one.'],
+  outro: [
+    'That\'s how it\'s done! Energy, specials, ultimates, buffs. You\'ve got the basics.',
+    'Tip: AUTO lets your squad fight on its own, and the x1 button speeds fights up.',
+    'Now pick your crew and build a squad. I\'ll see you on the streets!',
+  ],
+};
 
 /* =============================================================================
    2. UTILS
@@ -679,7 +796,7 @@ const TARGET_LABEL = { enemy: 'Single enemy', splash: 'Enemy + adjacent', all_en
 function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function shuffle(a, r = Math.random) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-const rosterOf = f => Object.keys(CHARACTERS).filter(id => CHARACTERS[id].faction === f);
+const rosterOf = f => Object.keys(CHARACTERS).filter(id => CHARACTERS[id].faction === f && !CHARACTERS[id].hidden);
 const otherFaction = f => Object.keys(FACTIONS).find(k => k !== f);
 // localStorage can throw (sandboxed frames, private mode): every access is guarded.
 const store = {
@@ -731,7 +848,7 @@ class Battle {
   has(u, flag) { return u.effects.some(e => EFFECTS[e.id].flags && EFFECTS[e.id].flags[flag]); }
   mod(u, key) {
     let m = 0;
-    for (const e of u.effects) { const d = EFFECTS[e.id]; if (d.mods && d.mods[key]) m += d.mods[key]; }
+    for (const e of u.effects) { const d = EFFECTS[e.id]; if (d.mods && d.mods[key]) m += d.mods[key] * (d.stackable ? e.stacks : 1); }
     return m;
   }
   stat(u, key) { return u.base[key] * Math.max(0.1, 1 + this.mod(u, key)); }
@@ -924,6 +1041,7 @@ class Battle {
         this.attack(user, t, m, step, ctx);
       }
       if (step.splash && t === ctx.primary) for (const a of this.adjacent(t)) this.attack(user, a, step.mult * step.splash, step, ctx);
+      if (step.split && t === ctx.primary) for (const a of this.enemies(user)) if (a !== t) this.attack(user, a, step.mult * step.split, step, ctx);
     }
   }
 
@@ -938,6 +1056,7 @@ class Battle {
      7. Barrier soaks damage before HP.
      ----------------------------------------------------------------------- */
   attack(user, t, mult, step, ctx) {
+    if (step.friends && step.friends.ids.includes(t.id)) mult *= step.friends.mult;   // goes easy on friends
     let dmg = this.stat(user, 'damage') * mult * CONFIG.GLOBAL_DAMAGE;
     const armor = this.stat(t, 'armor') * (1 - (step.pierce || 0));
     dmg *= 1 - armor / (armor + CONFIG.ARMOR_K);
@@ -1141,7 +1260,6 @@ function simulate(a, b, n = 100) {
   return res;
 }
 
-
 /* =============================================================================
    5. 2D ART HELPERS (logo, graffiti, bricks, status icons)
    ============================================================================= */
@@ -1167,6 +1285,7 @@ const ICONS = {
   stun(c, s) { c.beginPath(); c.moveTo(s * .08, -s * .36); c.lineTo(-s * .16, s * .02); c.lineTo(s * .1, s * .02); c.lineTo(-s * .08, s * .36); c.stroke(); },
   blind(c, s) { c.beginPath(); c.ellipse(0, 0, s * .32, s * .17, 0, 0, 7); c.stroke(); c.beginPath(); c.moveTo(-s * .3, s * .3); c.lineTo(s * .3, -s * .3); c.stroke(); },
   block(c, s) { c.beginPath(); c.arc(0, 0, s * .3, 0, 7); c.stroke(); c.beginPath(); c.moveTo(-s * .2, s * .2); c.lineTo(s * .2, -s * .2); c.stroke(); },
+  bottle(c, s) { c.beginPath(); rr(c, -s * .13, -s * .08, s * .26, s * .42, s * .06); c.fill(); c.fillRect(-s * .06, -s * .34, s * .12, s * .28); },
   noheal(c, s) { ICONS.plus(c, s * .85); c.beginPath(); c.moveTo(-s * .32, s * .32); c.lineTo(s * .32, -s * .32); c.stroke(); },
 };
 function paintBricks(c, x0, y0, w, h, bh, R, base) {
@@ -1396,6 +1515,7 @@ function geoms() {
   G.cone = new THREE.ConeGeometry(1, 1, 12);
   G.torus = new THREE.TorusGeometry(1, 0.16, 8, 28);
   G.ring = new THREE.TorusGeometry(1, 0.07, 6, 32);
+  G.arc = new THREE.TorusGeometry(1, 0.1, 6, 24, Math.PI);                // half ring (headset band)
   G.plane = new THREE.PlaneGeometry(1, 1);
   const P = [[0.001, -0.02], [0.72, -0.02], [0.77, 0.04], [0.68, 0.15], [0.74, 0.24], [0.92, 0.34], [1.08, 0.44], [1.05, 0.51], [0.84, 0.56], [0.42, 0.592], [0.001, 0.6]];
   G.torso = new THREE.LatheGeometry(P.map(p => new THREE.Vector2(p[0], p[1])), 26);
@@ -1414,6 +1534,7 @@ function limbGeo(r1, r2, L) {
 // ------------------------------------------------------------------ RIGS ---
 // Body proportions per build (half-widths in metres at height 1).
 const BUILDS = {
+  slim:     { cw: 0.165, cd: 0.11,  ww: 0.15,  arm: 0.04,  fore: 0.034, thigh: 0.07,  shin: 0.05,  neck: 0.042 },
   lean:     { cw: 0.19,  cd: 0.12,  ww: 0.145, arm: 0.047, fore: 0.04,  thigh: 0.074, shin: 0.054, neck: 0.05 },
   average:  { cw: 0.21,  cd: 0.13,  ww: 0.155, arm: 0.052, fore: 0.043, thigh: 0.08,  shin: 0.058, neck: 0.055 },
   athletic: { cw: 0.235, cd: 0.14,  ww: 0.155, arm: 0.06,  fore: 0.049, thigh: 0.086, shin: 0.062, neck: 0.06 },
@@ -1422,7 +1543,7 @@ const BUILDS = {
 };
 // Which idle stance a held item implies.
 const GEAR_STANCE = { blaster: 'aimer', slingshot: 'aimer', megaphone: 'aimer', extinguisher: 'aimer', tray: 'shield', lid: 'shield',
-  bottle: 'holder', pillow: 'holder', wraps: 'guard', gloves: 'guard', none: 'default' };
+  bottle: 'holder', dumbbell: 'holder', pillow: 'holder', wraps: 'guard', gloves: 'guard', none: 'default' };
 
 /* Rig contract — what any MODELS builder returns (swap in real models later):
    { root: THREE.Group (feet at origin, facing +z), body: Group inside root (tilted on KO),
@@ -1439,7 +1560,7 @@ const MODELS = {
     const top = L.top || {}, bot = L.bottom || {}, hair = L.hair || {}, ex = L.extras || [];
     const mSkin = M(L.skin || '#a8714c', 0.6), mTop = M(top.color || '#555', 0.88), mTrim = M(top.trim || L.accent || '#ddd', 0.8),
       mBot = M(bot.color || '#2b3445', 0.92), mShoe = M(L.shoes || '#eee', 0.55), mSole = M('#ece6dc', 0.9), mHair = M(hair.color || '#16110e', 0.95),
-      mDark = M('#141114', 0.45), mAcc = M(L.accent || '#fff', 0.55), mWhite = M('#f3f0ea', 0.45), mLip = M('#5c2c24', 0.7);
+      mDark = M('#141114', 0.45), mAcc = M(L.accent || '#fff', 0.55), mWhite = M('#f3f0ea', 0.45), mLip = M(L.lips || '#5c2c24', 0.7), fem = !!L.fem;
     const P = (geo, mat, parent, pos, scl, rot) => {
       const m = new THREE.Mesh(geo, mat); if (pos) m.position.set(pos[0], pos[1], pos[2]); if (scl) m.scale.set(scl[0], scl[1], scl[2]); if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
       m.castShadow = true; parent.add(m);
@@ -1483,17 +1604,21 @@ const MODELS = {
     P(g.sph, mSkin, head, [0, hc - 0.098 * k, 0.05 * k], [hr * 0.26, hr * 0.2, hr * 0.26]);    // pointed chin
     for (const s of [1, -1]) P(g.sph, mSkin, head, [s * hr * 0.92, hc, -0.005 * k], [0.018 * k, 0.03 * k, 0.014 * k]);  // ears
     inkOn = false;
-    const mIris = M(L.eyes || '#7a4a26'), mLash = M('#2a1712');
+    const mIris = M(L.eyes || '#7a4a26'), mLash = M('#2a1712'), face = { eyes: [] }            // eyes squash shut to blink;
+    const ew = fem ? 1.1 : 1, eh = fem ? 1.22 : 1;                        // bigger anime eyes for the fem face
     for (const s of [1, -1]) {
-      P(g.sph, mWhite, head, [s * 0.04 * k, hc + 0.014 * k, hr * 0.88], [0.025 * k, 0.019 * k, 0.012 * k]);        // eye white
-      P(g.sph, mIris, head, [s * 0.038 * k, hc + 0.012 * k, hr * 0.97], [0.0125 * k, 0.016 * k, 0.006 * k]);       // iris
-      P(g.sph, mDark, head, [s * 0.038 * k, hc + 0.012 * k, hr * 1.0], [0.006 * k, 0.009 * k, 0.004 * k]);         // pupil
-      P(g.sph, mWhite, head, [s * 0.034 * k, hc + 0.019 * k, hr * 1.02], [0.004 * k, 0.004 * k, 0.003 * k]);       // highlight
-      P(g.box, mLash, head, [s * 0.041 * k, hc + 0.03 * k, hr * 0.95], [0.05 * k, 0.0055 * k, 0.012 * k], [0, 0, s * 0.1]);   // upper lash
-      P(g.box, mHair, head, [s * 0.044 * k, hc + 0.06 * k, hr * 0.93], [0.046 * k, 0.009 * k, 0.014 * k], [0, 0, -s * 0.24]);  // angled brow
+      const eye = Gp(head, [s * 0.039 * k, hc + 0.013 * k, 0]); face.eyes.push(eye);
+      P(g.sph, mWhite, eye, [s * 0.001 * k, 0.001 * k, hr * 0.88], [0.025 * k * ew, 0.019 * k * eh, 0.012 * k]);  // eye white
+      P(g.sph, mIris, eye, [-s * 0.001 * k, -0.001 * k, hr * 0.97], [0.0125 * k * ew, 0.016 * k * eh, 0.006 * k]); // iris
+      P(g.sph, mDark, eye, [-s * 0.001 * k, -0.001 * k, hr * 1.0], [0.006 * k, 0.009 * k * eh, 0.004 * k]);    // pupil
+      P(g.sph, mWhite, eye, [-s * 0.005 * k, 0.006 * k * eh, hr * 1.02], [0.004 * k, 0.004 * k, 0.003 * k]);  // highlight
+      P(g.box, mLash, head, [s * 0.041 * k, hc + 0.03 * k + (eh - 1) * 0.012 * k, hr * 0.95], [0.05 * k * ew, (fem ? 0.0075 : 0.0055) * k, 0.012 * k], [0, 0, s * 0.1]);   // upper lash
+      if (fem) P(g.box, mLash, head, [s * 0.067 * k, hc + 0.034 * k, hr * 0.9], [0.014 * k, 0.005 * k, 0.01 * k], [0, s * 0.3, s * 0.55]); // eyeliner flick
+      P(g.box, mHair, head, [s * 0.044 * k, hc + 0.06 * k, hr * 0.93], [0.046 * k, (fem ? 0.006 : 0.009) * k, 0.014 * k], [0, 0, fem ? -s * 0.08 : -s * 0.24]);  // brow
     }
-    P(g.box, M(shade(L.skin || '#a8714c', -0.25)), head, [0.004 * k, hc - 0.012 * k, hr * 1.0], [0.008 * k, 0.03 * k, 0.012 * k], [0.2, 0, 0.05]); // nose ridge
-    P(g.box, mLip, head, [0, hc - 0.052 * k, hr * 0.97], [0.034 * k, 0.006 * k, 0.01 * k], [0, 0, 0.06]);     // smirk
+    P(g.box, M(shade(L.skin || '#a8714c', -0.25)), head, [0.004 * k, hc - 0.012 * k, hr * 1.0], [fem ? 0.006 * k : 0.008 * k, fem ? 0.024 * k : 0.03 * k, 0.012 * k], [0.2, 0, 0.05]); // nose ridge
+    face.mouth = P(g.box, mLip, head, [0, hc - 0.052 * k, hr * 0.97], [fem ? 0.03 * k : 0.034 * k, fem ? 0.009 * k : 0.006 * k, 0.01 * k], [0, 0, fem ? 0 : 0.06]);     // mouth
+    if (ex.includes('bindi')) P(g.sph, M('#c4142e'), head, [0, hc + 0.052 * k, hr * 0.99], [0.0065 * k, 0.0065 * k, 0.003 * k]);
     inkOn = true;
     // hair
     const hs = hair.style || 'short';
@@ -1548,9 +1673,16 @@ const MODELS = {
         for (const s of [1, -1]) P(g.box, mg, head, [s * 0.04 * k, hc + 0.018 * k, hr * 1.01], [0.05 * k, x === 'shades' ? 0.032 * k : 0.026 * k, 0.008 * k]);
         P(g.box, mg, head, [0, hc + 0.024 * k, hr * 1.02], [0.03 * k, 0.008 * k, 0.008 * k]);
       }
+      if (x === 'earrings') for (const s of [1, -1]) P(g.ring, M('#ffcf5a', 0.3, 0.9), head, [s * hr * 0.95, hc - 0.05 * k, 0.0], [0.02 * k, 0.02 * k, 0.05 * k], [0, R90, 0]);
+      if (x === 'headset') {
+        const mh = M('#1c1c22', 0.4); P(g.arc, mh, head, [0, hc + 0.0 * k, -0.01 * k], [hr * 1.07, hr * 1.22, 0.1 * k]);
+        for (const s of [1, -1]) P(g.cyl, mh, head, [s * hr * 1.02, hc, -0.005 * k], [0.026 * k, 0.018 * k, 0.026 * k], [0, 0, R90]);
+        P(g.cyl, mh, head, [hr * 0.78, hc - 0.05 * k, hr * 0.55], [0.004 * k, 0.11 * k, 0.004 * k], [R90 * 0.8, 0.5, 0.35]);   // mic boom
+        P(g.sph, mAcc, head, [hr * 0.32, hc - 0.07 * k, hr * 0.98], [0.012 * k, 0.012 * k, 0.012 * k]);
+      }
       if (x === 'mask') P(g.sph, M('#24262b', 0.8), head, [0, hc - 0.045 * k, 0.03 * k], [hr * 0.8, hr * 0.5, hr * 0.8]);
       if (x === 'sleepmask') P(g.box, mAcc, head, [0, hc + 0.075 * k, hr * 0.82], [hr * 1.75, 0.032 * k, 0.04 * k], [-0.3, 0, 0]);
-      if (x === 'beard') { P(g.sph, mHair, head, [0, hc - 0.066 * k, 0.026 * k], [hr * 0.66, hr * 0.6, hr * 0.74]); inkOn = false; P(g.box, mLip, head, [0, hc - 0.052 * k, hr * 1.02], [0.03 * k, 0.006 * k, 0.01 * k]); inkOn = true; }
+      if (x === 'beard') { P(g.sph, mHair, head, [0, hc - 0.066 * k, 0.026 * k], [hr * 0.66, hr * 0.6, hr * 0.74]); inkOn = false; face.mouth = P(g.box, mLip, head, [0, hc - 0.052 * k, hr * 1.02], [0.03 * k, 0.006 * k, 0.01 * k]); inkOn = true; }
       if (x === 'chain') P(g.torus, M('#e8c25a', 0.25, 0.9), spine, [0, 0.52 * k, 0.03 * k], [b.neck * 2.3, b.neck * 2.5, 0.09], [R90 - 0.45, 0, 0]);
       if (x === 'scarf') { P(g.torus, mAcc, spine, [0, 0.56 * k, 0], [b.neck * 2.05, b.neck * 1.95, 0.45], [R90, 0, 0]); P(g.box, mAcc, spine, [b.cw * 0.25, 0.42 * k, b.cd * 0.98], [0.06 * k, 0.2 * k, 0.02 * k], [0, 0, 0.1]); }
       if (x === 'backpack') { P(g.box, mAcc, spine, [0, 0.33 * k, -b.cd - 0.065 * k], [b.cw * 1.25, 0.34 * k, 0.14 * k]); P(g.box, mDark, spine, [0, 0.24 * k, -b.cd - 0.14 * k], [b.cw * 1.0, 0.12 * k, 0.03 * k]);
@@ -1602,9 +1734,46 @@ const MODELS = {
     const chest = Gp(spine, [0, 0.36 * k, 0.05 * k]);
     let muzzle = Gp(j.handR, [0, -0.1 * k, 0.06 * k]);
     const gear = GEAR[L.gear];
+    const holders = [j.handL, j.handR, j.elL], had = holders.map(h => h.children.slice()), gearParts = [];
     if (gear) { const r = gear({ P, Gp, g, M, j, k, b, L, mAcc, mDark, mWhite }); if (r && r.muzzle) muzzle = r.muzzle; }
+    holders.forEach((h, i) => { for (const c of h.children) if (!had[i].includes(c)) gearParts.push(c); });   // so animations can stow the held item
     linearise(root);
-    return { root, body, j, hipY, k, mats, ink, anchor, chest, muzzle, stance: GEAR_STANCE[L.gear] || 'default' };
+    return { root, body, j, hipY, k, mats, ink, anchor, chest, muzzle, face, gearParts, faceY: 1.68 * k, stance: GEAR_STANCE[L.gear] || 'default' };
+  },
+
+  // Tutorial training dummy: wooden post on a tyre, burlap body with a painted target.
+  dummy(id, L) {
+    const g = geoms(), k = 1, mats = [], ink = inkMat();
+    const M = c => { const x = toonMat(c); mats.push(x); return x; };
+    const P = (geo, mat, parent, pos, scl, rot, noInk) => {
+      const m = new THREE.Mesh(geo, mat); m.position.set(pos[0], pos[1], pos[2]); if (scl) m.scale.set(scl[0], scl[1], scl[2]); if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
+      m.castShadow = true; parent.add(m); if (!noInk) { const o = new THREE.Mesh(geo, ink); o.userData.ink = true; m.add(o); } return m;
+    };
+    const Gp = (parent, pos) => { const o = new THREE.Group(); o.position.set(pos[0], pos[1], pos[2]); parent.add(o); return o; };
+    const root = new THREE.Group(), body = Gp(root, [0, 0, 0]), j = {};
+    const wood = M('#8a5a32'), dark = M('#2a2420'), burlap = M('#c8a46a'), red = M('#d8342a'), white = M('#f2ead8'), rope = M('#e0c890');
+    P(g.torus, dark, body, [0, 0.12, 0], [0.42, 0.42, 1.4], [Math.PI / 2, 0, 0]);          // tyre base
+    P(g.cyl, M('#3a332e'), body, [0, 0.1, 0], [0.3, 0.12, 0.3]);
+    const hips = j.hips = Gp(body, [0, 0.2, 0]);
+    P(g.cyl, wood, hips, [0, 0.45, 0], [0.06, 0.9, 0.06]);                                  // post
+    const spine = j.spine = Gp(hips, [0, 0.62, 0]);
+    P(g.sph, burlap, spine, [0, 0.3, 0], [0.3, 0.42, 0.24]);                                // stuffed body
+    for (const y of [0.0, 0.62]) P(g.ring, rope, spine, [0, y, 0], [0.2, 0.17, 0.8], [Math.PI / 2, 0, 0]);
+    for (const [r, m] of [[0.17, red], [0.12, white], [0.07, red], [0.03, white]]) P(g.cyl, m, spine, [0, 0.33, 0.235 + (0.17 - r) * 0.04], [r, 0.01, r], [Math.PI / 2, 0, 0], true);   // target
+    P(g.cyl, wood, spine, [0, 0.5, 0], [0.04, 0.6, 0.04], [0, 0, Math.PI / 2]);             // arm peg
+    for (const s of [1, -1]) {
+      const sh = j[s > 0 ? 'shL' : 'shR'] = Gp(spine, [s * 0.3, 0.5, 0]);
+      P(g.sph, burlap, sh, [s * 0.06, 0, 0], [0.09, 0.07, 0.07]);
+    }
+    const head = j.head = Gp(spine, [0, 0.74, 0]);
+    P(g.sph, burlap, head, [0, 0.14, 0], [0.17, 0.19, 0.16]);
+    P(g.ring, rope, head, [0, 0.0, 0], [0.09, 0.08, 0.6], [Math.PI / 2, 0, 0]);
+    for (const s of [1, -1]) for (const r of [0.6, -0.6]) P(g.box, dark, head, [s * 0.06, 0.18, 0.155], [0.06, 0.012, 0.01], [0, 0, r], true);   // stitched X eyes
+    P(g.box, dark, head, [0, 0.08, 0.16], [0.08, 0.01, 0.01], null, true);
+    for (let i = -1; i <= 1; i++) P(g.box, dark, head, [i * 0.025, 0.08, 0.165], [0.006, 0.03, 0.01], null, true);
+    const anchor = Gp(head, [0, 0.4, 0]), chest = Gp(spine, [0, 0.33, 0.1]), muzzle = Gp(spine, [0, 0.4, 0.3]);
+    linearise(root);
+    return { root, body, j, hipY: 0.2, k: 0.92, mats, ink, anchor, chest, muzzle, faceY: 1.7, stance: 'dummy' };
   },
 };
 
@@ -1655,6 +1824,11 @@ const GEAR = {
     P(g.cyl, m, h, [0, -0.05 * k, 0.03 * k], [0.035 * k, 0.2 * k, 0.035 * k]);
     P(g.cyl, mWhite, h, [0, 0.07 * k, 0.03 * k], [0.022 * k, 0.04 * k, 0.022 * k]);
   },
+  dumbbell({ P, g, M, j, k }) {
+    const h = j.handR, iron = M('#2a2c31'), chrome = M('#c8ccd4');
+    P(g.cyl, chrome, h, [0, -0.035 * k, 0.01 * k], [0.014 * k, 0.24 * k, 0.014 * k], [0, 0, Math.PI / 2]);
+    for (const s of [1, -1]) { P(g.cyl, iron, h, [s * 0.1 * k, -0.035 * k, 0.01 * k], [0.06 * k, 0.04 * k, 0.06 * k], [0, 0, Math.PI / 2]); P(g.cyl, iron, h, [s * 0.135 * k, -0.035 * k, 0.01 * k], [0.045 * k, 0.03 * k, 0.045 * k], [0, 0, Math.PI / 2]); }
+  },
   pillow({ P, g, M, j, k }) {
     const h = j.handR;
     P(g.sph, M('#e9e2ff', 0.95), h, [0, -0.12 * k, 0.06 * k], [0.2 * k, 0.13 * k, 0.07 * k]);
@@ -1684,7 +1858,12 @@ const STANCES = {
   holder: { spine: [0.04, 0, 0], head: [-0.04, 0, 0], shL: [0.08, 0, 0.14], elL: [-0.3, 0, 0], shR: [-0.25, 0, 0.12], elR: [-1.15, 0, 0],
     hipL: [-0.08, 0, 0.07], kneeL: [0.14, 0, 0], hipR: [0.1, 0, 0.06], kneeR: [0.2, 0, 0], drop: 0.03 },
 };
+STANCES.dummy = { spine: [0, 0, 0], head: [0.05, 0, 0.06] };
 const POSES = {
+  drink:  { spine: [-0.1, 0, 0], head: [-0.32, 0, 0], shR: [-1.2, 0, -0.45], elR: [-2.4, 0, 0], shL: [0.1, 0, 0.3], elL: [-0.5, 0, 0], drop: 0.02 },
+  drinkL: { spine: [-0.1, 0, 0], head: [-0.32, 0, 0], shL: [-1.2, 0, -0.45], elL: [-2.4, 0, 0], shR: [0.1, 0, 0.3], elR: [-0.5, 0, 0], drop: 0.02 },
+  flex:   { spine: [-0.05, 0, 0], head: [-0.15, 0, 0], shL: [-0.2, 0, 1.45], elL: [-2.1, 0, 0], shR: [-0.2, 0, 1.45], elR: [-2.1, 0, 0],
+    hipL: [-0.1, 0, 0.22], kneeL: [0.25, 0, 0], hipR: [0.1, 0, 0.2], kneeR: [0.25, 0, 0], drop: 0.08 },
   aim:    { spine: [0.05, -0.1, 0], head: [0, 0.08, 0], shR: [-1.5, 0.05, 0.06], elR: [-0.06, 0, 0], shL: [-1.1, -0.35, -0.1], elL: [-0.8, 0, 0] },
   recoil: { spine: [-0.06, -0.1, 0], head: [0, 0.08, 0], shR: [-1.78, 0.05, 0.06], elR: [-0.4, 0, 0], shL: [-1.0, -0.35, -0.1], elL: [-0.8, 0, 0] },
   windup: { spine: [0.08, -0.55, 0], head: [-0.05, 0.45, 0], shR: [0.55, 0, 0.55], elR: [-1.9, 0, 0], shL: [-0.7, 0, 0.3], elL: [-1.6, 0, 0],
@@ -2153,7 +2332,7 @@ function portrait(id) {
     const P = W3.pr, a = new Actor(id, null, { indicators: false });
     a.update(3000, 0); a.root.rotation.y = 0.38;
     P.rim.color.set(f.light); P.scene.add(a.root);
-    const k = a.k; P.camera.position.set(0.24, 1.8 * k, 1.5); P.camera.lookAt(0, 1.68 * k, 0);
+    const fy = a.faceY || 1.68 * a.k; P.camera.position.set(0.24, fy + 0.12 * a.k, 1.5); P.camera.lookAt(0, fy, 0);
     const vh0 = TOON.vh.value; TOON.vh.value = 192; P.r.render(P.scene, P.camera); TOON.vh.value = vh0;
     x.drawImage(P.r.domElement, 0, 0, 192, 192);
     P.scene.remove(a.root); a.dispose();
@@ -2161,6 +2340,119 @@ function portrait(id) {
     x.fillStyle = f.light; x.font = `italic 900 110px ${DISP}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(c.name[0], 96, 104);
   }
   return (PORT[id] = { canvas: out, url: out.toDataURL() });
+}
+
+// ------------------------------------------------------------------ AVANI ---
+// Avani's talking-head portrait, drawn in 2D (anime cel style with ink lines).
+// drawAvani(ctx, size, { talk, blink }) draws one frame; avaniFrames() caches idle/talk/blink.
+function drawAvani(x, S, o = {}) {
+  const L = GUIDE.look, INK = '#1a0d10', k = S / 256;
+  x.save(); x.scale(k, k); x.lineJoin = 'round'; x.lineCap = 'round';
+  const path = (pts, close = true) => { x.beginPath(); x.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 6) x.bezierCurveTo(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], pts[i + 4], pts[i + 5]); if (close) x.closePath(); };
+  const fillInk = (fill, lw = 2.4) => { x.fillStyle = fill; x.fill(); if (lw) { x.lineWidth = lw; x.strokeStyle = INK; x.stroke(); } };
+  // background: magenta glow + halftone dots + speed lines
+  const g = x.createRadialGradient(128, 100, 10, 128, 128, 190); g.addColorStop(0, '#ff6fae'); g.addColorStop(0.45, '#8a1d52'); g.addColorStop(1, '#16060e');
+  x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+  x.fillStyle = 'rgba(255,255,255,.07)'; for (let yy = 6; yy < 256; yy += 12) for (let xx = (yy / 12 % 2) * 6; xx < 256; xx += 12) { const r = 2.6 * (1 - Math.hypot(xx - 128, yy - 90) / 200); if (r > 0.3) { x.beginPath(); x.arc(xx, yy, r, 0, TAU); x.fill(); } }
+  x.strokeStyle = 'rgba(255,220,240,.12)'; x.lineWidth = 2; for (let i = 0; i < 18; i++) { const a = i / 18 * TAU; x.beginPath(); x.moveTo(128 + Math.cos(a) * 120, 100 + Math.sin(a) * 120); x.lineTo(128 + Math.cos(a) * 200, 100 + Math.sin(a) * 200); x.stroke(); }
+  // back hair (long, past the shoulders)
+  x.beginPath(); x.moveTo(128, 28);
+  x.bezierCurveTo(66, 26, 54, 92, 60, 140); x.bezierCurveTo(64, 186, 44, 218, 28, 256); x.lineTo(98, 256); x.bezierCurveTo(96, 220, 90, 190, 92, 150);
+  x.lineTo(164, 150); x.bezierCurveTo(166, 190, 160, 220, 158, 256); x.lineTo(228, 256); x.bezierCurveTo(212, 218, 192, 186, 196, 140); x.bezierCurveTo(202, 92, 190, 26, 128, 28); x.closePath();
+  fillInk(L.hair);
+  // neck + shoulders (jacket over a black top, gold trim)
+  path([112, 160, 113, 180, 110, 196, 104, 206, 120, 214, 136, 214, 152, 206, 146, 196, 143, 180, 144, 160]); fillInk(L.skin);
+  path([112, 166, 122, 178, 134, 178, 144, 166, 144, 176, 144, 184, 146, 192, 128, 196, 116, 192, 112, 166], true); x.fillStyle = L.skinShade; x.fill();
+  path([104, 202, 70, 210, 40, 222, 22, 256, 100, 256, 180, 256, 234, 256, 216, 222, 186, 210, 152, 202, 140, 214, 116, 214]); fillInk(L.jacket);
+  x.fillStyle = L.jacketShade; path([150, 204, 182, 212, 214, 222, 234, 256, 200, 256, 180, 256, 174, 256, 168, 236, 158, 214, 152, 206, 151, 205, 150, 204]); x.fill();
+  path([110, 204, 116, 222, 122, 240, 128, 256, 134, 240, 140, 222, 146, 204, 136, 212, 128, 214, 120, 212]); fillInk('#121014', 2);   // inner top
+  x.strokeStyle = L.trim; x.lineWidth = 4.5;
+  x.beginPath(); x.moveTo(104, 203); x.bezierCurveTo(112, 226, 118, 240, 122, 256); x.moveTo(152, 203); x.bezierCurveTo(144, 226, 138, 240, 134, 256); x.stroke();
+  x.lineWidth = 3; x.beginPath(); x.moveTo(60, 214); x.bezierCurveTo(52, 228, 48, 242, 46, 256); x.moveTo(196, 214); x.bezierCurveTo(204, 228, 208, 242, 210, 256); x.stroke();
+  x.fillStyle = L.trim; x.beginPath(); x.arc(176, 236, 7, 0, TAU); x.fill(); x.lineWidth = 2; x.strokeStyle = INK; x.stroke();
+  x.fillStyle = INK; x.font = `italic 900 8px ${DISP}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('BT', 176, 236.5);
+  // face
+  path([81, 98, 80, 124, 88, 144, 100, 157, 110, 168, 120, 175, 128, 176, 136, 175, 146, 168, 156, 157, 168, 144, 176, 124, 175, 98, 175, 62, 152, 46, 128, 46, 104, 46, 81, 62]);
+  fillInk(L.skin);
+  x.save(); x.clip();
+  x.fillStyle = L.skinShade; path([150, 40, 170, 80, 178, 120, 168, 150, 162, 160, 172, 140, 200, 100, 200, 40, 180, 40, 170, 40, 160, 40, 150, 40]); x.fill();   // shadow side
+  x.fillRect(60, 40, 140, 58);                                                                             // shade under the fringe
+  const bl = (bx) => { const b = x.createRadialGradient(bx, 144, 1, bx, 144, 13); b.addColorStop(0, 'rgba(255,90,120,.42)'); b.addColorStop(1, 'rgba(255,90,120,0)'); x.fillStyle = b; x.fillRect(bx - 14, 130, 28, 28); };
+  bl(102); bl(155);
+  x.restore();
+  // eyes
+  const eye = (cx, dir) => {
+    x.save(); x.translate(cx, 124); x.scale(dir * 1.1, 1.1);
+    if (o.blink) {
+      x.strokeStyle = INK; x.lineWidth = 3.2; x.beginPath(); x.moveTo(-14, 1); x.quadraticCurveTo(0, 7, 14, -1); x.stroke();
+      x.lineWidth = 2; x.beginPath(); x.moveTo(14, -1); x.lineTo(19, -4); x.stroke();
+      x.restore(); return;
+    }
+    x.beginPath(); x.moveTo(-14, 1); x.quadraticCurveTo(-4, -11, 13, -5); x.quadraticCurveTo(15, 4, 5, 8); x.quadraticCurveTo(-8, 9, -14, 1); x.closePath();
+    x.fillStyle = '#fbf6f0'; x.fill();
+    x.save(); x.clip();
+    const ig = x.createLinearGradient(0, -10, 0, 10); ig.addColorStop(0, '#1a0b05'); ig.addColorStop(0.55, L.eyes); ig.addColorStop(1, '#a8652e');
+    x.fillStyle = ig; x.beginPath(); x.arc(0, 0, 8.6, 0, TAU); x.fill();
+    x.fillStyle = '#0d0604'; x.beginPath(); x.arc(0, 0.5, 3.8, 0, TAU); x.fill();
+    x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(-16, -12, 32, 6);
+    x.restore();
+    x.fillStyle = '#fff'; x.beginPath(); x.arc(-3, -3.4, 2.6, 0, TAU); x.fill(); x.beginPath(); x.arc(3.6, 3, 1.2, 0, TAU); x.fill();
+    x.strokeStyle = INK; x.lineWidth = 3.6; x.beginPath(); x.moveTo(-15, 1.5); x.quadraticCurveTo(-4, -12, 13, -5.5); x.lineTo(19, -9.5); x.stroke();   // upper lash + liner flick
+    x.lineWidth = 1.4; x.beginPath(); x.moveTo(-9, 7.4); x.quadraticCurveTo(0, 9.6, 8, 7.2); x.stroke();
+    x.restore();
+  };
+  eye(108, -1); eye(148, 1);
+  x.strokeStyle = INK; x.lineWidth = 2.4;
+  for (const [cx, d] of [[108, -1], [148, 1]]) { x.beginPath(); x.moveTo(cx - d * 11, 106); x.quadraticCurveTo(cx + d * 2, 99, cx + d * 15, 104); x.stroke(); }   // brows
+  x.fillStyle = '#c4142e'; x.beginPath(); x.arc(128, 108, 2.4, 0, TAU); x.fill();                          // bindi
+  x.strokeStyle = L.skinLine; x.lineWidth = 1.8; x.beginPath(); x.moveTo(129, 132); x.quadraticCurveTo(133, 141, 128, 144); x.stroke();   // nose
+  // mouth
+  x.save(); x.translate(128, 157);
+  if (o.talk) {
+    x.beginPath(); x.moveTo(-8, -1); x.quadraticCurveTo(0, -3.5, 8, -1); x.quadraticCurveTo(5, 9, 0, 9); x.quadraticCurveTo(-5, 9, -8, -1); x.closePath();
+    x.fillStyle = '#4a0f1c'; x.fill(); x.save(); x.clip(); x.fillStyle = '#fff'; x.fillRect(-8, -3, 16, 3.4); x.fillStyle = '#e0607a'; x.beginPath(); x.ellipse(0, 9, 5, 3.4, 0, 0, TAU); x.fill(); x.restore();
+    x.strokeStyle = L.lips; x.lineWidth = 2.2; x.stroke();
+  } else {
+    x.fillStyle = L.lips; x.beginPath(); x.moveTo(-9, 0); x.quadraticCurveTo(-4, -3.2, 0, -1.6); x.quadraticCurveTo(4, -3.2, 9, 0); x.quadraticCurveTo(0, 6.4, -9, 0); x.fill();
+    x.strokeStyle = '#5a1524'; x.lineWidth = 1.6; x.beginPath(); x.moveTo(-9.5, 0); x.quadraticCurveTo(0, 2.4, 9.5, 0); x.stroke();
+    x.fillStyle = 'rgba(255,255,255,.5)'; x.beginPath(); x.ellipse(2.5, 2.6, 2.2, 0.9, 0, 0, TAU); x.fill();
+  }
+  x.restore();
+  // gold hoops
+  x.strokeStyle = L.trim; x.lineWidth = 2.6; for (const ex of [80, 176]) { x.beginPath(); x.arc(ex, 150, 8, 0, TAU); x.stroke(); }
+  // fringe + crown (side-swept anime bangs)
+  x.beginPath(); x.moveTo(76, 132);
+  x.bezierCurveTo(66, 62, 98, 30, 130, 30); x.bezierCurveTo(166, 30, 190, 60, 182, 130);
+  x.quadraticCurveTo(176, 110, 172, 100); x.quadraticCurveTo(168, 92, 160, 104);
+  x.quadraticCurveTo(158, 86, 148, 76); x.quadraticCurveTo(146, 92, 134, 100);
+  x.quadraticCurveTo(134, 82, 124, 70); x.quadraticCurveTo(118, 88, 104, 98);
+  x.quadraticCurveTo(104, 84, 98, 76); x.quadraticCurveTo(92, 96, 88, 118);
+  x.quadraticCurveTo(84, 124, 76, 132); x.closePath();
+  fillInk(L.hair);
+  // side locks falling in front of the shoulders
+  for (const d of [-1, 1]) {
+    const sx = 128 + d * 48;
+    x.beginPath(); x.moveTo(sx, 96); x.bezierCurveTo(sx + d * 12, 140, sx + d * 2, 180, sx + d * 16, 232);
+    x.bezierCurveTo(sx + d * 4, 214, sx - d * 10, 180, sx - d * 6, 110); x.closePath(); fillInk(L.hair, 2);
+  }
+  // hair shine
+  x.strokeStyle = L.hairShine; x.lineWidth = 3;
+  x.lineWidth = 2;
+  for (const d of [-1, 1]) for (const o2 of [0, 7]) { const sx = 128 + d * (62 + o2); x.beginPath(); x.moveTo(sx, 120 + o2); x.bezierCurveTo(sx + d * 4, 150, sx - d * 2, 175, sx - d * (8 + o2), 206 + o2 * 2); x.stroke(); }   // strand sheen
+  // headset: band, ear cup and mic boom
+  x.strokeStyle = INK; x.lineWidth = 7.5; x.beginPath(); x.moveTo(78, 112); x.bezierCurveTo(70, 40, 186, 40, 180, 112); x.stroke();
+  x.strokeStyle = '#2a2830'; x.lineWidth = 4.5; x.stroke();
+  x.fillStyle = '#24222a'; x.beginPath(); x.ellipse(182, 122, 9.5, 14, 0, 0, TAU); x.fill(); x.lineWidth = 2.4; x.strokeStyle = INK; x.stroke();
+  x.strokeStyle = '#ff5aa0'; x.lineWidth = 2; x.beginPath(); x.ellipse(182, 122, 5, 9, 0, 0, TAU); x.stroke();
+  x.strokeStyle = INK; x.lineWidth = 4; x.beginPath(); x.moveTo(178, 132); x.quadraticCurveTo(174, 160, 150, 163); x.stroke();
+  x.strokeStyle = '#2a2830'; x.lineWidth = 2; x.stroke();
+  x.fillStyle = '#ff5aa0'; x.beginPath(); x.ellipse(147, 163, 4.5, 3.4, 0, 0, TAU); x.fill(); x.lineWidth = 1.6; x.strokeStyle = INK; x.stroke();
+  x.restore();
+}
+function avaniFrames(S = 192) {
+  const out = {};
+  for (const [k, o] of [['idle', {}], ['talk', { talk: true }], ['blink', { blink: true }]]) { const c = mk(S, S); drawAvani(c.getContext('2d'), S, o); out[k] = c; }
+  return out;
 }
 
 // --------------------------------------------------------- ABILITY ICONS ---
@@ -2174,6 +2466,8 @@ const GLYPHS = {
   drop(c) { c.beginPath(); c.moveTo(0, -34); c.quadraticCurveTo(30, 6, 0, 32); c.quadraticCurveTo(-30, 6, 0, -34); c.fill(); },
   dice(c) { c.lineWidth = 6; c.beginPath(); rr(c, -26, -26, 52, 52, 10); c.stroke(); for (const [dx, dy] of [[-12, -12], [12, -12], [0, 0], [-12, 12], [12, 12]]) { c.beginPath(); c.arc(dx, dy, 5, 0, TAU); c.fill(); } },
   wave(c) { c.lineWidth = 6; for (const r of [10, 21, 32]) { c.beginPath(); c.arc(0, 14, r, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); } c.beginPath(); c.arc(0, 14, 4, 0, TAU); c.fill(); },
+  dumbbell(c) { c.beginPath(); rr(c, -24, -5, 48, 10, 4); c.fill(); for (const s of [1, -1]) { c.beginPath(); rr(c, s * 26 - 7, -22, 14, 44, 4); c.fill(); c.beginPath(); rr(c, s * 36 - 4, -14, 8, 28, 3); c.fill(); } },
+  bottle(c) { for (const [dx, r] of [[-13, -0.18], [13, 0.18]]) { c.save(); c.translate(dx, 4); c.rotate(r); c.beginPath(); rr(c, -9, -10, 18, 36, 5); c.fill(); c.fillRect(-4, -26, 8, 18); c.fillRect(-5, -31, 10, 5); c.restore(); } },
   swirl(c) { c.lineWidth = 6; c.beginPath(); for (let i = 0; i < 60; i++) { const a = i / 60 * TAU * 2.2, r = 2 + i * 0.5; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.stroke(); },
 };
 function iconKind(ab) {
@@ -2374,7 +2668,7 @@ document.addEventListener('keydown', e => { if (state.screen === 'title' && !TIT
    ============================================================================= */
 const $ = id => document.getElementById(id);
 const reduceMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
-const settings = Object.assign({ teamSize: CONFIG.TEAM_SIZE, energy: CONFIG.ENERGY_MODE, speed: 1, reduceMotion: reduceMQ.matches,
+const settings = Object.assign({ teamSize: CONFIG.TEAM_SIZE, energy: CONFIG.ENERGY_MODE, speed: 1, reduceMotion: reduceMQ.matches, voice: true,
   quality: /Mobi|Android/i.test(navigator.userAgent) ? 'low' : 'high' }, store.get('settings', {}));
 function applySettings() {
   const max = Math.min(...Object.keys(FACTIONS).map(f => rosterOf(f).length));
@@ -2388,10 +2682,12 @@ const state = { screen: 'title', faction: store.get('faction', 'gaddis'), squad:
 if (!FACTIONS[state.faction]) state.faction = 'gaddis';
 
 function show(name) {
-  state.screen = name;
+  if (name !== 'battle' && TUT.active) endTutorial(true);   // leaving the tutorial early still counts as seen
+  if (name !== state.screen || name !== 'battle') avani.hide();
+  state.screen = name; $('app').dataset.scr = name;
   for (const s of ['title', 'select', 'settings', 'battle']) $('scr-' + s).hidden = s !== name;
   if (name === 'title') drawTitle($('title-cv'));
-  if (name === 'select') { mountGL($('lobby')); renderSelect(); }
+  if (name === 'select') { mountGL($('lobby')); renderSelect(); selectTip(); }
   if (name === 'settings') renderSettings();
   if (name === 'battle') mountGL($('stage'));
   if (name !== 'battle') { running = false; loopToken++; }
@@ -2426,9 +2722,11 @@ $('lobby').insertBefore(lobbyOv, $('lobby').firstChild);
 
 // ---------------------------------------------------------------- TITLE ---
 $('b-play').addEventListener('click', () => {
+  if (!tutorialSeen()) return startTutorial();               // first Play runs the tutorial
   const sq = validSquad(state.squad, state.faction);
   if (sq.length === CONFIG.TEAM_SIZE) { state.squad = sq; rollEnemy(); startBattle(); } else show('select');
 });
+$('b-tut').addEventListener('click', () => startTutorial());
 $('b-team').addEventListener('click', () => show('select'));
 $('b-settings').addEventListener('click', () => show('settings'));
 
@@ -2570,18 +2868,162 @@ function renderSettings() {
   const max = Math.min(...Object.keys(FACTIONS).map(f => rosterOf(f).length));
   $('s-size').innerHTML = Array.from({ length: max }, (_, i) => `<option value="${i + 1}">${i + 1} vs ${i + 1}</option>`).join('');
   $('s-size').value = settings.teamSize; $('s-energy').value = settings.energy; $('s-speed').value = settings.speed;
-  $('s-quality').value = settings.quality; $('s-motion').checked = settings.reduceMotion;
+  $('s-quality').value = settings.quality; $('s-motion').checked = settings.reduceMotion; $('s-voice').checked = settings.voice;
 }
 function saveSettings() {
   const q = settings.quality;
   settings.teamSize = +$('s-size').value; settings.energy = $('s-energy').value; settings.speed = +$('s-speed').value;
   settings.quality = $('s-quality').value; settings.reduceMotion = $('s-motion').checked; speed = settings.speed;
+  settings.voice = $('s-voice').checked; avani.sync();
   applySettings(); state.enemy = [];
   if (q !== settings.quality && W3.battle) { W3.battle.scene.traverse(o => { if (o.material && o.material.map) o.material.map.dispose(); }); W3.battle = null; }
   $('s-note').textContent = store.set('settings', settings) ? 'Saved.' : 'Storage is blocked here, so settings last until you close the page.';
 }
-['s-size', 's-energy', 's-speed', 's-quality', 's-motion'].forEach(id => $(id).addEventListener('change', saveSettings));
+['s-size', 's-energy', 's-speed', 's-quality', 's-motion', 's-voice'].forEach(id => $(id).addEventListener('change', saveSettings));
 $('s-clear').addEventListener('click', () => { store.del('squad'); state.squad = []; $('s-note').textContent = 'Saved team cleared.'; });
+
+// ----------------------------------------------------------------- AVANI ---
+// Guide + announcer panel: talking-head portrait, typewriter text and a spoken line
+// (browser speech synthesis; prefers an Indian English female voice when the device has one).
+const avani = (() => {
+  const el = $('avani'), txt = $('av-text'), cv = $('av-face'), cx = cv.getContext('2d'), next = $('av-next'), skip = $('av-skip'), btns = $('av-btns'), mute = $('av-mute');
+  let synth = null; try { synth = window.speechSynthesis || null; } catch (e) { synth = null; }
+  let frames = null, drawn = null, full = '', n = 0, seq = 0, pending = null, hideT = 0, raf = 0, lastT = 0;
+  let mouthT = 0, mouthOpen = false, blinkAt = 0, speaking = false, voice = null, voiceOk = false, waiting = false;
+  const MALE = /\b(rishi|ravi|prabhat|hemant|madhur|kumar|male|david|mark|guy|george|daniel|fred|alex|thomas|oliver)\b/i;
+  function pickVoice() {
+    let vs = []; try { vs = synth.getVoices() || []; } catch (e) { return null; }
+    const V = GUIDE.voice, nm = v => (v.name || '').toLowerCase(), lg = v => (v.lang || '').replace('_', '-').toLowerCase();
+    const pref = (names, pool) => { for (const p of names) { const v = pool.find(x => nm(x).includes(p)); if (v) return v; } return null; };
+    const local = []; for (const l of V.langs) local.push(...vs.filter(v => lg(v).startsWith(l.toLowerCase())));
+    const en = vs.filter(v => lg(v).startsWith('en'));
+    voiceOk = vs.length > 0;
+    return pref(V.prefer, local) || local.find(v => !MALE.test(v.name)) || pref(V.fallback, en) || en.find(v => !MALE.test(v.name)) || en[0] || null;
+  }
+  if (synth) try { synth.onvoiceschanged = () => { voice = null; voiceOk = false; }; } catch (e) { /* ignore */ }
+  function speak(text, onEnd) {
+    if (!synth || !settings.voice || typeof SpeechSynthesisUtterance === 'undefined') return false;
+    try {
+      if (!voiceOk) voice = pickVoice();
+      synth.cancel();
+      const u = new SpeechSynthesisUtterance(text.replace(/\.\.\./g, ','));
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-IN';
+      u.pitch = GUIDE.voice.pitch; u.rate = GUIDE.voice.rate;
+      u.onstart = () => { speaking = true; };
+      u.onend = u.onerror = () => { speaking = false; onEnd(); };
+      synth.speak(u); return true;
+    } catch (e) { return false; }
+  }
+  function settle() { const p = pending; pending = null; waiting = false; if (p) p(); }
+  function sync() {
+    mute.innerHTML = settings.voice
+      ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2"/></svg>';
+    mute.setAttribute('aria-label', settings.voice ? "Mute Avani's voice" : "Unmute Avani's voice");
+    if (!settings.voice && synth) try { synth.cancel(); } catch (e) { /* ignore */ }
+  }
+  function tick(t) {
+    raf = 0; if (el.hidden) return;
+    const dt = lastT ? Math.min(100, t - lastT) : 16; lastT = t;
+    if (n < full.length) { n = Math.min(full.length, n + dt * (reduced() ? 0.4 : 0.05)); txt.textContent = full.slice(0, Math.floor(n)); }
+    if (n < full.length || speaking) { mouthT -= dt; if (mouthT <= 0) { mouthOpen = !mouthOpen; mouthT = 70 + Math.random() * 100; } } else mouthOpen = false;
+    if (!blinkAt) blinkAt = t + 1800 + Math.random() * 2500;
+    const blink = t > blinkAt; if (t > blinkAt + 130) blinkAt = t + 2200 + Math.random() * 3200;
+    const f = frames && (blink ? frames.blink : mouthOpen ? frames.talk : frames.idle);
+    if (f && f !== drawn) { cx.drawImage(f, 0, 0, cv.width, cv.height); drawn = f; }
+    raf = requestAnimationFrame(tick);
+  }
+  // say(text, { wait }) -> Promise. wait: resolves when the player taps Next; otherwise when the line has
+  // been spoken (or read). autoHide: the panel closes shortly after. A new line settles the previous one.
+  function say(text, o = {}) {
+    settle(); clearTimeout(hideT);
+    const id = ++seq;
+    if (!frames) { try { frames = avaniFrames(); } catch (e) { frames = {}; } drawn = null; }
+    full = text; n = 0; txt.textContent = ''; waiting = !!o.wait;
+    el.hidden = false; document.body.classList.add('av-on');
+    el.style.top = state.screen === 'select' ? Math.round($('lobby').getBoundingClientRect().top + 8) + 'px' : '';   // keep the crew tabs clear
+    next.hidden = !o.wait; skip.hidden = !TUT.active; btns.hidden = !o.wait && !TUT.active;
+    el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+    if (!raf) { lastT = 0; raf = requestAnimationFrame(tick); }
+    if (o.wait) try { next.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    return new Promise(res => {
+      pending = res;
+      let ended = false;
+      const t0 = performance.now(), readMs = text.length * 42 + 700;   // never shorter than reading time
+      const done = () => {
+        if (ended || id !== seq) return; ended = true;
+        if (o.wait) return;
+        setTimeout(() => { if (id !== seq) return; settle(); if (o.autoHide) hideT = setTimeout(() => { if (id === seq) hide(); }, 1400); },
+          Math.max(0, readMs - (performance.now() - t0)));
+      };
+      const spoke = speak(text, done);
+      const est = Math.max(1500, text.length * (spoke ? 75 : 48) + 500);
+      const fall = () => { if (ended || id !== seq) return; if (speaking && synth && synth.speaking) setTimeout(fall, 300); else done(); };
+      setTimeout(fall, est);     // fallback if the speech engine never reports the end
+    });
+  }
+  function hide() {
+    settle(); seq++; clearTimeout(hideT);
+    el.hidden = true; document.body.classList.remove('av-on');
+    if (synth) try { synth.cancel(); } catch (e) { /* ignore */ }
+    speaking = false;
+  }
+  next.addEventListener('click', () => { if (n < full.length) { n = full.length; txt.textContent = full; } else settle(); });
+  txt.addEventListener('click', () => { if (n < full.length) { n = full.length; txt.textContent = full; } else if (waiting) settle(); });
+  mute.addEventListener('click', () => { settings.voice = !settings.voice; store.set('settings', settings); sync(); if (state.screen === 'settings') renderSettings(); });
+  skip.addEventListener('click', () => { endTutorial(true); show('select'); });
+  document.addEventListener('keydown', e => { if (waiting && !el.hidden && (e.key === 'Enter' || e.key === ' ') && document.activeElement !== skip) { e.preventDefault(); next.click(); } });
+  sync();
+  return { say, hide, sync, get waiting() { return waiting; } };
+})();
+// Announcer lines (outside the tutorial). Rate-limited so fast battles don't talk over themselves.
+let annT = 0;
+function announce(key, vars = {}, force = false) {
+  if (TUT.active || state.screen !== 'battle') return;
+  const now = performance.now(); if (!force && now - annT < 2600) return; annT = now;
+  const L = GUIDE.lines[key]; if (!L) return;
+  const line = Array.isArray(L) ? L[Math.floor(Math.random() * L.length)] : L;
+  avani.say(line.replace(/\{(\w+)\}/g, (m, k) => vars[k] == null ? '' : vars[k]), { autoHide: true });
+}
+let tipShown = false;
+function selectTip() {
+  if (tipShown || store.get('tipSelect', false)) return;
+  tipShown = true; store.set('tipSelect', true);
+  setTimeout(() => { if (state.screen === 'select') avani.say(GUIDE.lines.selectTip, { autoHide: true }); }, 450);
+}
+
+// -------------------------------------------------------------- TUTORIAL ---
+// Vaibhav vs a training dummy. Steps (data: TUTORIAL) lock the ability tiles to one slot at a time.
+const TUT = { active: false, step: 0, again: false, quips: 0 };
+let tutSeenMem = false;
+const tutorialSeen = () => tutSeenMem || store.get('tutorialDone', false);
+function startTutorial() {
+  Object.assign(TUT, { active: true, step: 0, again: false, quips: 0 });
+  CONFIG.ENERGY_MODE = 'per_character';                       // the script talks about per-fighter energy
+  startBattle({ a: TUTORIAL.player, b: TUTORIAL.enemy, tutorial: true });
+}
+function endTutorial(seen) {
+  if (!TUT.active) return;
+  TUT.active = false; applySettings();
+  auto = !!store.get('auto', false); $('b-auto').disabled = false; updateCtrls();
+  if (seen) { tutSeenMem = true; store.set('tutorialDone', true); }
+}
+const tutStep = () => TUTORIAL.steps[Math.min(TUT.step, TUTORIAL.steps.length - 1)];
+function tutBeforeTurn(u) {
+  const st = tutStep();
+  if (st.energy && u.energy < st.energy) u.energy = st.energy;
+  avani.say(TUT.again && st.again ? st.again : st.say);
+  return st.slot === 'any' ? null : st.slot;
+}
+async function tutAfterTurn() {
+  const st = tutStep();
+  if (B.winner == null && st.after) await avani.say(st.after, { wait: true });
+  if (TUT.step < TUTORIAL.steps.length - 1) TUT.step++; else TUT.again = true;
+}
+async function tutDummyTurn() {
+  if (TUT.quips >= TUTORIAL.dummyTurn.length) return;
+  await avani.say(TUTORIAL.dummyTurn[TUT.quips++]);
+}
 
 // ---------------------------------------------------------------- BATTLE ---
 const ov = $('ov'), octx = ov.getContext('2d');
@@ -2640,20 +3082,29 @@ function focusOn(a, w = 1, ms = 380) {
 const unfocus = (ms = 420) => tween(CAM, { w: 0 }, ms, easeInOut);
 function shake(k) { if (!reduced()) CAM.shake = Math.max(CAM.shake, k); }
 
-function startBattle() {
+let lastOpts = null, SIDES = ['gaddis', 'avagads'];
+// opts: { a: ids, b: ids, tutorial } (defaults to the chosen squad vs the rolled enemy)
+function startBattle(opts) {
+  opts = opts || { a: state.squad.slice(), b: state.enemy.slice() };
+  if (!opts.tutorial && TUT.active) endTutorial(false);
+  lastOpts = opts;
   show('battle');
   if (!init3D()) return;
   loopToken++;
   tweens = []; timers = []; floats = []; input = null; paused = false; ctxAct = null; CAM.w = 0; CAM.shake = 0;
   $('pause').hidden = true; $('result').hidden = true; $('ult').hidden = true; $('log').innerHTML = '';
-  const pf = FACTIONS[state.faction], ef = FACTIONS[otherFaction(state.faction)];
+  SIDES = [CHARACTERS[opts.a[0]].faction, CHARACTERS[opts.b[0]].faction];
+  if (SIDES[0] === SIDES[1]) SIDES[1] = otherFaction(SIDES[0]);
+  const pf = FACTIONS[SIDES[0]], ef = FACTIONS[SIDES[1]];
   document.documentElement.style.setProperty('--pc', pf.color); document.documentElement.style.setProperty('--ec', ef.color);
   if (!W3.battle) W3.battle = buildArena();
   const S = W3.battle;
   for (const a of AC.values()) { S.scene.remove(a.root); a.dispose(); }
   for (const s of shots) S.scene.remove(s.mesh); shots = [];
   S.fx.clear();
-  B = new Battle(state.squad, state.enemy);
+  B = new Battle(opts.a, opts.b);
+  if (opts.tutorial) { B.teams[0][0].tm = CONFIG.TURN_METER_MAX * 0.9; B.teams[1][0].tm = 0; auto = false; }   // Vaibhav moves first
+  $('b-auto').disabled = !!opts.tutorial;
   AC = new Map();
   for (const u of B.units) {
     const a = new Actor(u.id, u);
@@ -2669,6 +3120,9 @@ function startBattle() {
 }
 
 async function battleLoop(tok) {
+  if (TUT.active) {
+    for (const line of TUTORIAL.intro) { await avani.say(line, { wait: true }); if (tok !== loopToken) return; }
+  } else announce('start', { a: FACTIONS[SIDES[0]].name, b: FACTIONS[SIDES[1]].name }, true);
   await playEvents(tok);
   while (B.winner == null) {
     if (tok !== loopToken) return;
@@ -2678,13 +3132,14 @@ async function battleLoop(tok) {
     await playEvents(tok); if (tok !== loopToken) return;
     if (st.canAct && B.winner == null) {
       let choice;
-      if (u.team === 0 && !auto) choice = await waitForPlayer(u);
-      else { await sleep(u.team === 0 ? 240 : 460); choice = AI.choose(B, u); }
+      if (u.team === 0 && !auto) choice = await waitForPlayer(u, TUT.active ? tutBeforeTurn(u) : null);
+      else { if (TUT.active && u.team === 1) await tutDummyTurn(); await sleep(u.team === 0 ? 240 : 460); choice = AI.choose(B, u); }
       if (tok !== loopToken) return;
       input = null; renderAbilities();
       B.useAbility(u, choice.slot, choice.target);
       await playEvents(tok); if (tok !== loopToken) return;
       await settle(); if (tok !== loopToken) return;
+      if (TUT.active && u.team === 0) { await tutAfterTurn(); if (tok !== loopToken) return; }
     }
     B.endTurn(u);
     await playEvents(tok); if (tok !== loopToken) return;
@@ -2694,7 +3149,12 @@ async function battleLoop(tok) {
   input = null; renderAbilities();
   for (const u of B.units) if (u.alive && u.team === B.winner) { const a = A(u); a.pose = 'cheer'; a.yawT = portraitMode ? (u.team ? 0 : 0.4) : (u.team ? -0.6 : 0.6); }
   await sleep(1300);
-  if (tok === loopToken) showResult();
+  if (tok !== loopToken) return;
+  if (TUT.active) {
+    for (const line of TUTORIAL.outro) { await avani.say(line, { wait: true }); if (tok !== loopToken) return; }
+    endTutorial(true); show('select'); return;
+  }
+  showResult();
 }
 // Everyone who moved during an ability goes home; camera returns to the wide shot.
 async function settle() {
@@ -2719,9 +3179,9 @@ async function runTo(a, x, z, back) {
 }
 const faceYaw = (a, b) => Math.atan2(b.pos.x - a.pos.x, b.pos.z - a.pos.z);
 
-function waitForPlayer(u) {
+function waitForPlayer(u, only) {
   return new Promise(resolve => {
-    input = { unit: u, slot: 'basic', resolve, aim: null };
+    input = { unit: u, slot: only || 'basic', only, resolve, aim: null };
     aimDefault();
     renderAbilities();
   });
@@ -2734,7 +3194,7 @@ function aimDefault() {
 function selectSlot(slot) {
   if (!input || paused) return;
   const u = input.unit;
-  if (!B.canUse(u, slot)) return;
+  if (!B.canUse(u, slot) || (input.only && slot !== input.only)) return;
   const ab = B.ability(u, slot);
   if (input.slot === slot && !B.needsChoice(ab)) return confirmTarget(B.validTargets(u, slot)[0]);
   input.slot = slot; aimDefault(); renderAbilities();
@@ -2802,6 +3262,10 @@ async function playEvent(ev) {
         a.pose = 'recoil'; later(120, () => { if (a.pose === 'recoil') a.pose = 'aim'; });
         await Promise.all(vol.map((t, i) => sleep(i * 60).then(() => shoot(a, t, col, 260))));
         vol.forEach(t => ctxAct && ctxAct.seen.add(t));
+      } else if (ev.style === 'drink') {
+        await drinkAnim(a);
+      } else if (ev.style === 'none') {
+        a.pose = 'stun'; await sleep(500); a.pose = 'idle'; await sleep(150);
       } else {
         a.pose = 'cast'; risers(a, col, 22); flashLight(chestOf(a), col, 3);
         for (const t of tg) if (t !== a) { risers(t, t.unit.team === u.team ? '#7dffa8' : '#c49bff', 12); }
@@ -2846,6 +3310,7 @@ async function playEvent(ev) {
     case 'ko': {
       a.hp = 0; a.barrier = 0; a.fx = []; a.ko = true; a.pose = 'ko'; a.flash = 1; a.flashCol.set('#ff3b3b');
       floatText(u, 'K.O.', '#ff4d4d', 1.6, true);
+      if (B.winner == null) announce('ko', { name: u.name });
       sparks(a, '#ff4d4d', 30, 5); shake(0.4);
       later(1100, () => { if (a.ko) a.fadeT = 0.22; });
       renderOrder(); updateBanner();
@@ -2854,12 +3319,38 @@ async function playEvent(ev) {
     }
   }
 }
+// Party Time: two unmarked bottles, one per hand, downed one after the other, then a flex.
+async function drinkAnim(a) {
+  const g = geoms(), glass = toonMat('#5b3415'), cap = toonMat('#d8d2c4'); linearise(new THREE.Mesh(g.box, glass)); linearise(new THREE.Mesh(g.box, cap));
+  const bottles = [a.j.handR, a.j.handL].map((h, i) => {
+    const b = new THREE.Group(); b.position.set(0, -0.04 * a.k, 0.02 * a.k); b.rotation.z = i ? Math.PI / 2 : -Math.PI / 2;   // held across the fist, neck toward the mouth
+    const body = new THREE.Mesh(g.cyl, glass); body.scale.set(0.042, 0.16, 0.042); b.add(body);
+    const neck = new THREE.Mesh(g.cyl, glass); neck.scale.set(0.017, 0.08, 0.017); neck.position.y = 0.11; b.add(neck);
+    const top = new THREE.Mesh(g.cyl, cap); top.scale.set(0.02, 0.02, 0.02); top.position.y = 0.155; b.add(top);
+    if (h) h.add(b); return { h, b };
+  });
+  const stowed = (a.gearParts || []).filter(m => m.visible); stowed.forEach(m => { m.visible = false; });
+  a.yawT = a.home.yaw * 0.4;
+  for (const [i, pose] of [[0, 'drink'], [1, 'drinkL']]) {
+    a.pose = pose; await sleep(260);
+    floatText(a.unit, 'GLUG', '#ffcf7a', 0.85);
+    risers(a, '#c98a3a', 8); await sleep(420);
+    const { h, b } = bottles[i];
+    if (h) { h.remove(b); W3.battle.fx.burst(b.getWorldPosition(new THREE.Vector3()), '#c98a3a', 10, 2.6, 0.12, 0.4, { gravity: 8 }); }
+  }
+  for (const { h, b } of bottles) if (h) h.remove(b);
+  glass.dispose(); cap.dispose(); stowed.forEach(m => { m.visible = true; });
+  a.pose = 'flex'; risers(a, '#ffb347', 30); flashLight(chestOf(a), '#ffb347', 5); shake(0.35);
+  floatText(a.unit, 'PARTY TIME', '#ffb347', 1.05, true);
+  await sleep(560);
+}
 async function ultIntro(u, ab) {
   const a = A(u), el = $('ult');
   el.style.setProperty('--uc', rgba(FACTIONS[u.faction].color, 0.92));
   $('ult-who').textContent = u.name; $('ult-name').textContent = ab.name;
   el.hidden = false; const d = el.firstElementChild; d.style.animation = 'none'; void d.offsetWidth; d.style.animation = '';
   later(900, () => { el.hidden = true; });
+  announce('ult', { name: u.name, ability: ab.name }, true);
   a.pose = 'cheer'; risers(a, '#ffd36b', 30); flashLight(chestOf(a), '#ffd36b', 5);
   await focusOn(a);
   await sleep(520);
@@ -2880,7 +3371,7 @@ function updateBanner() {
 function renderOrder() {
   if (!B) return;
   const list = [B.current && B.current.alive ? B.current : null, ...B.predictOrder(CONFIG.TURN_PREVIEW)].filter(Boolean).slice(0, CONFIG.TURN_PREVIEW);
-  const ef = FACTIONS[otherFaction(state.faction)];
+  const ef = FACTIONS[SIDES[1]];
   $('order').innerHTML = list.map((u, i) => {
     const now = i === 0 && u === B.current;
     return `<div class="oc ${now ? 'now' : ''}" style="--tc:${u.team ? ef.color : FACTIONS[u.faction].color}" title="${esc(u.name)}"><img src="${portrait(u.id).url}" alt=""><span>${now ? 'Now' : esc(u.name)}</span></div>`;
@@ -2898,7 +3389,8 @@ function renderAbilities() {
     const ab = B.ability(u, slot); if (!ab) return '';
     const why = B.whyNot(u, slot), cd = u.cds[slot] || 0;
     const lock = why && !cd ? (why.includes('energy') ? 'Energy' : why.includes('Block') ? 'Blocked' : '') : '';
-    return `<button class="ab s-${slot} ${waiting && input.slot === slot ? 'sel' : ''}" data-slot="${slot}" ${!waiting || why ? 'disabled' : ''} aria-label="${esc(`${i + 1}: ${SLOT_LABEL[slot]}, ${ab.name}${why ? ', ' + why : ''}`)}" title="${esc(ab.name + (why ? ' (' + why + ')' : ''))}">
+    const off = !waiting || why || (input.only && input.only !== slot), hint = waiting && input.only === slot;
+    return `<button class="ab s-${slot} ${waiting && input.slot === slot ? 'sel' : ''} ${hint ? 'hint' : ''}" data-slot="${slot}" ${off ? 'disabled' : ''} aria-label="${esc(`${i + 1}: ${SLOT_LABEL[slot]}, ${ab.name}${why ? ', ' + why : ''}`)}" title="${esc(ab.name + (why ? ' (' + why + ')' : ''))}">
       <img src="${abilityIcon(u.abilities[slot], slot, u.id)}" alt="">${ab.cost ? `<span class="cost">${ab.cost}</span>` : ''}${cd ? `<span class="cdv">${cd}</span>` : ''}${lock ? `<span class="lk">${lock}</span>` : ''}<span class="sl">${i + 1} ${SLOT_LABEL[slot]}</span></button>`;
   }).join('');
   const sel = waiting ? B.ability(u, input.slot) : null, pas = ABILITIES[u.abilities.passive];
@@ -2929,10 +3421,10 @@ $('b-speed').addEventListener('click', () => { speed = speed >= 3 ? 1 : speed + 
 function setPause(p) { paused = p; $('pause').hidden = !p; if (p) $('p-resume').focus(); }
 $('b-pause').addEventListener('click', () => setPause(true));
 $('p-resume').addEventListener('click', () => setPause(false));
-$('p-restart').addEventListener('click', () => startBattle());
+$('p-restart').addEventListener('click', () => TUT.active ? startTutorial() : startBattle(lastOpts));
 $('p-team').addEventListener('click', () => show('select'));
 $('p-quit').addEventListener('click', () => show('title'));
-$('r-rematch').addEventListener('click', () => startBattle());
+$('r-rematch').addEventListener('click', () => startBattle(lastOpts));
 $('r-team').addEventListener('click', () => show('select'));
 $('r-title').addEventListener('click', () => show('title'));
 document.addEventListener('keydown', e => {
@@ -2951,7 +3443,8 @@ document.addEventListener('keydown', e => {
 function showResult() {
   const win = B.winner === 0, draw = B.winner === -1;
   const t = $('res-title'); t.textContent = draw ? 'Draw' : win ? 'Victory' : 'Defeat'; t.className = draw ? '' : win ? 'win' : 'lose';
-  const pf = FACTIONS[state.faction], ef = FACTIONS[otherFaction(state.faction)];
+  const pf = FACTIONS[SIDES[0]], ef = FACTIONS[SIDES[1]];
+  if (!draw) announce(win ? 'win' : 'lose', { team: (win ? pf : ef).name }, true);
   $('res-sub').textContent = draw ? 'Nobody runs Brown Town today.' : `${(win ? pf : ef).name} take the block.`;
   const mine = B.teams[0], mvp = B.units.reduce((m, x) => x.stats.dealt > m.stats.dealt ? x : m);
   $('res-stats').innerHTML = `<div><b>${B.turn}</b>Turns</div><div><b>${mine.filter(x => x.alive).length}/${mine.length}</b>Standing</div><div><b>${esc(mvp.name)}</b>Top damage</div>`;
@@ -3111,9 +3604,10 @@ if (hot && hot.snapshot) hot.snapshot(() => ({ screen: state.screen, faction: st
 if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
 
 // Debug / balancing handle: open the console and try BT.simulate(['dhruv','pranav','ayaan','gaddis_recruit'], ['arham','kunsh','kush','ritwik'], 200)
-window.BT = { CONFIG, FACTIONS, EFFECTS, ABILITIES, CHARACTERS, Battle, AI, simulate, get battle() { return B; },
+window.BT = { CONFIG, FACTIONS, EFFECTS, ABILITIES, CHARACTERS, Battle, AI, simulate, drawAvani, get battle() { return B; },
   screenOf(u) { const a = A(u), r = $('stage').getBoundingClientRect(), p = a && W3.battle ? project(a.chest, W3.battle.camera) : null; return p ? { x: r.left + p.x, y: r.top + p.y } : null; } };
 })();
 </script>
 </body>
 </html>
+
