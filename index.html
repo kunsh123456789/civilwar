@@ -138,7 +138,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .mbox .btn{width:100%}
 #res-title.win{color:#7ef08f;text-shadow:0 0 24px rgba(126,240,143,.35)}
 #res-title.lose{color:#ff5b48;text-shadow:0 0 24px rgba(255,91,72,.35)}
-.rstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 8px}
+.rstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:4px 0 8px}
 .rstats div{background:rgba(255,255,255,.04);padding:8px 4px;font-size:12px;color:var(--mute)}
 .rstats b{display:block;font:italic 900 22px/1.1 var(--disp);color:var(--ink);text-transform:uppercase}
 .nogl{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--mute)}
@@ -169,6 +169,20 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
   .ab{width:min(76px,20vw);height:min(76px,20vw)}
   #abtns{gap:7px}
 }
+/* ---------- shop ---------- */
+#scr-shop{overflow-y:auto}
+.shop-body{padding:16px max(16px,4vw)}
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px;margin-top:12px;max-width:900px}
+.shop-card{background:var(--panel2);display:flex;flex-direction:column;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+.shop-card canvas{width:100%;aspect-ratio:1;display:block}
+.shop-card .sc{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px}
+.shop-card h4{margin:0;font:italic 900 20px/1 var(--disp);text-transform:uppercase}
+.shop-card small{color:var(--mute);font:italic 900 12px/1 var(--disp);text-transform:uppercase}
+.shop-card p{margin:0;font-size:13px;color:var(--mute)}
+.shop-card .btn{min-height:42px;font-size:18px;padding:6px 14px}
+.shop-card .btn[disabled]{opacity:.55}
+.shop-card.eq{box-shadow:inset 0 0 0 3px #ff5aa0}
+.coin{display:inline-block;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3b0,#f2b81f 60%,#b07a10);box-shadow:0 0 0 1.5px #5a3a08;vertical-align:-2px;margin-right:4px}
 /* ---------- Avani (guide / announcer) ---------- */
 #avani{position:fixed;top:10px;left:50%;transform:translateX(-50%);width:min(470px,calc(100vw - 24px));display:flex;gap:12px;align-items:center;z-index:30;padding:8px 24px 8px 8px;
   background:linear-gradient(100deg,rgba(40,10,28,.97),rgba(16,10,13,.94) 60%);border-bottom:3px solid #ff5aa0;clip-path:polygon(0 0,100% 0,calc(100% - 16px) 100%,0 100%);filter:drop-shadow(0 6px 14px rgba(0,0,0,.6))}
@@ -213,6 +227,7 @@ body.av-on #prompt{display:none}
       <button class="btn go" id="b-play">Play</button>
       <button class="btn" id="b-tut">Tutorial</button>
       <button class="btn" id="b-team">Team Select</button>
+      <button class="btn" id="b-shop">Shop</button>
       <button class="btn" id="b-settings">Settings</button>
       <small id="t-note">Prototype build: placeholder fighters and balance</small>
     </div>
@@ -238,6 +253,15 @@ body.av-on #prompt{display:none}
           <button id="b-fight" class="btn go">Ready</button>
         </div>
       </div>
+    </div>
+  </section>
+
+  <!-- ================= SHOP ================= -->
+  <section id="scr-shop" class="screen" hidden>
+    <header class="hdr"><button class="back" data-go="title" aria-label="Back">&laquo;</button><h2>Shop</h2><div class="power">Coins <b id="coins">0</b></div></header>
+    <div class="shop-body">
+      <p class="hint" id="shop-note">Earn coins in battle: win, lose or draw, every fight pays something.</p>
+      <div class="shop-grid" id="shop-grid"></div>
     </div>
   </section>
 
@@ -745,6 +769,11 @@ const GUIDE = {
   look: { line: '#3d1418', skin: '#c47b4b', skinShade: '#9a5131', hair: '#2a1410', hairShade: '#140806', hairTip: '#7a3a22',
     hairShine: '#7a4a40', eyes: '#5a2e16', mouth: '#7a1626', blush: '#ff5e7e', jacket: '#d0305a', jacketShade: '#9c1c44',
     trim: '#ffd45e', bg: '#ffd3e2', bgDeep: '#f49ab9' },
+  // Outfits (unlocked in the shop). colors override `look` for that outfit.
+  outfits: {
+    street: { id: 'street', name: 'Street Style', colors: { bow: '#fff5f0' } },
+    xmas:   { id: 'xmas', name: 'Holiday Avani', colors: { jacket: '#d8243a', jacketShade: '#a3162a', bow: '#2f9e57', bg: '#ffe3ea', bgDeep: '#f7a3b8' } },
+  },
   voice: { langs: ['en-IN', 'hi-IN'], prefer: ['neerja', 'heera', 'swara', 'veena', 'lekha', 'kajal', 'aditi', 'raveena', 'isha', 'priya', 'female'],
            fallback: ['samantha', 'zira', 'aria', 'jenny', 'serena', 'tessa', 'karen', 'moira', 'fiona', 'female'], pitch: 1.08, rate: 1.04 },
   lines: {
@@ -783,6 +812,19 @@ const TUTORIAL = {
     'That\'s how it\'s done! Energy, specials, ultimates, buffs. You\'ve got the basics.',
     'Tip: AUTO lets your squad fight on its own, and the x1 button speeds fights up.',
     'Now pick your crew and build a squad. I\'ll see you on the streets!',
+  ],
+};
+
+// ------------------------------------------------------------------- SHOP ----
+// Coins are earned from battles and spent here. Unlocks and coins are saved in the browser.
+const SHOP = {
+  rewards: { win: 60, loss: 25, draw: 30, tutorial: 100 },
+  items: [
+    { id: 'avani_street', kind: 'avani_outfit', outfit: 'street', price: 0,
+      desc: 'Her everyday look: raspberry jacket, gold hoops, headset.' },
+    { id: 'avani_xmas', kind: 'avani_outfit', outfit: 'xmas', price: 250,
+      desc: 'Santa hat, fluffy trim and a green bow. Very festive, very smug.',
+      line: 'Ooh, festive! Okay, I am never taking this hat off.' },
   ],
 };
 
@@ -2346,12 +2388,20 @@ function portrait(id) {
 // Avani's talking-head portrait, drawn in 2D (anime cel style with ink lines).
 // drawAvani(ctx, size, { talk, blink }) draws one frame; avaniFrames() caches idle/talk/blink.
 function drawAvani(out, S, o = {}) {
-  const L = GUIDE.look, INK = L.line, W = 256;
+  const OUT = (GUIDE.outfits[o.outfit] || GUIDE.outfits.street), L = Object.assign({}, GUIDE.look, OUT.colors), INK = L.line, W = 256, xmas = OUT.id === 'xmas';
   // the character is drawn on its own layer so it can get a white sticker border
   const lay = mk(S, S), x = lay.getContext('2d');
   x.scale(S / W, S / W); x.lineJoin = 'round'; x.lineCap = 'round';
   const shape = (f) => { x.beginPath(); f(); };
   const ink = (fill, lw = 3) => { if (fill) { x.fillStyle = fill; x.fill(); } if (lw) { x.lineWidth = lw; x.strokeStyle = INK; x.stroke(); } };
+  const fur = (pts, r) => {                                                  // fluffy white trim along a polyline
+    const blobs = []; for (let i = 0; i < pts.length - 1; i++) { const [ax, ay] = pts[i], [bx, by] = pts[i + 1], n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / (r * 1.1)));
+      for (let t = 0; t < n; t++) blobs.push([ax + (bx - ax) * t / n, ay + (by - ay) * t / n, r * (0.85 + ((i * 7 + t * 3) % 5) * 0.06)]); }
+    blobs.push([...pts[pts.length - 1], r]);
+    x.fillStyle = INK; for (const [bx, by, br] of blobs) { x.beginPath(); x.arc(bx, by, br + 1.6, 0, TAU); x.fill(); }
+    x.fillStyle = '#fffaf6'; for (const [bx, by, br] of blobs) { x.beginPath(); x.arc(bx, by, br, 0, TAU); x.fill(); }
+    x.fillStyle = 'rgba(230,200,210,.8)'; for (const [bx, by, br] of blobs) { x.beginPath(); x.arc(bx + br * 0.3, by + br * 0.35, br * 0.4, 0, TAU); x.fill(); }
+  };
   const tilt = (f) => { x.save(); x.translate(128, 112); x.rotate(-0.07); x.translate(-128, -112); f(); x.restore(); };
   const hairGrad = (y0, y1) => { const g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, L.hair); g.addColorStop(0.6, L.hair); g.addColorStop(1, L.hairTip); return g; };
 
@@ -2376,11 +2426,12 @@ function drawAvani(out, S, o = {}) {
   shape(() => { x.moveTo(158, 196); x.bezierCurveTo(186, 204, 214, 214, 230, 240); x.lineTo(230, 262); x.lineTo(176, 262); x.bezierCurveTo(178, 236, 172, 214, 158, 196); }); x.fill();
   x.restore();
   shape(() => { x.moveTo(110, 197); x.lineTo(128, 248); x.lineTo(146, 197); x.quadraticCurveTo(128, 208, 110, 197); }); ink('#1d1418', 2.4);   // top underneath
-  x.strokeStyle = L.trim; x.lineWidth = 5; shape(() => { x.moveTo(106, 196); x.lineTo(126, 256); x.moveTo(150, 196); x.lineTo(130, 256); }); x.stroke();
+  if (xmas) { fur([[104, 196], [116, 228], [124, 256]], 6.5); fur([[152, 196], [140, 228], [132, 256]], 6.5); fur([[40, 224], [70, 204], [100, 196]], 6); fur([[156, 196], [186, 204], [216, 224]], 6); }
+  else { x.strokeStyle = L.trim; x.lineWidth = 5; shape(() => { x.moveTo(106, 196); x.lineTo(126, 256); x.moveTo(150, 196); x.lineTo(130, 256); }); x.stroke(); }
   // ribbon bow at the collar
   x.save(); x.translate(128, 206);
-  for (const d of [-1, 1]) { shape(() => { x.moveTo(0, 0); x.bezierCurveTo(d * 10, -14, d * 26, -12, d * 24, 0); x.bezierCurveTo(d * 26, 12, d * 10, 12, 0, 0); }); ink('#fff5f0', 2.6);
-    shape(() => { x.moveTo(d * 2, 4); x.lineTo(d * 12, 26); x.lineTo(d * 6, 24); x.lineTo(d * 1, 28); x.closePath(); }); ink('#fff5f0', 2.4); }
+  for (const d of [-1, 1]) { shape(() => { x.moveTo(0, 0); x.bezierCurveTo(d * 10, -14, d * 26, -12, d * 24, 0); x.bezierCurveTo(d * 26, 12, d * 10, 12, 0, 0); }); ink(L.bow, 2.6);
+    shape(() => { x.moveTo(d * 2, 4); x.lineTo(d * 12, 26); x.lineTo(d * 6, 24); x.lineTo(d * 1, 28); x.closePath(); }); ink(L.bow, 2.4); }
   shape(() => { x.ellipse(0, 0, 6, 6.5, 0, 0, TAU); }); ink(L.trim, 2.6);
   x.restore();
   // BT pin
@@ -2466,12 +2517,19 @@ function drawAvani(out, S, o = {}) {
     x.strokeStyle = INK; x.lineWidth = 5; shape(() => { x.moveTo(178, 128); x.quadraticCurveTo(178, 154, 162, 158); }); x.stroke();
     x.strokeStyle = '#3a3640'; x.lineWidth = 2.4; x.stroke();
     shape(() => x.ellipse(158, 158, 5, 4, 0, 0, TAU)); ink('#ff5aa0', 2);
+    if (xmas) {                                                                  // santa hat, flopping to the side
+      shape(() => { x.moveTo(84, 56); x.bezierCurveTo(88, 12, 156, -2, 198, 20); x.bezierCurveTo(214, 30, 224, 48, 224, 64);
+        x.bezierCurveTo(210, 50, 194, 40, 178, 56); x.closePath(); }); ink(L.jacket, 3.2);
+      x.save(); x.clip(); x.fillStyle = L.jacketShade; shape(() => { x.moveTo(150, 0); x.bezierCurveTo(190, 10, 220, 30, 230, 70); x.lineTo(180, 70); x.bezierCurveTo(182, 40, 170, 22, 150, 0); }); x.fill(); x.restore();
+      fur([[80, 60], [104, 52], [130, 49], [156, 52], [182, 60]], 9);
+      fur([[224, 66]], 12);
+    }
   });
 
   // peace sign hand raised by her face
   x.save(); x.translate(56, 168); x.rotate(-0.25);
   shape(() => { x.moveTo(-20, 92); x.lineTo(-12, 22); x.lineTo(16, 22); x.lineTo(22, 92); x.closePath(); }); ink(L.jacket);            // sleeve
-  shape(() => { x.rect(-14, 14, 32, 12); }); ink('#fff5f0', 2.6);                                                                  // cuff
+  if (xmas) fur([[-14, 20], [0, 18], [18, 20]], 7); else { shape(() => { x.rect(-14, 14, 32, 12); }); ink('#fff5f0', 2.6); }                                                                // cuff
   const finger = (fx, fy, len, a) => { x.save(); x.translate(fx, fy); x.rotate(a); shape(() => { x.moveTo(-5, 0); x.lineTo(-5, -len); x.arc(0, -len, 5, Math.PI, 0); x.lineTo(5, 0); }); ink(L.skin, 2.8); x.restore(); };
   finger(-6, -2, 30, -0.42); finger(7, -4, 32, 0.22);                                                                             // V
   shape(() => { x.moveTo(-14, 14); x.bezierCurveTo(-16, -6, -6, -10, 4, -8); x.bezierCurveTo(16, -8, 20, 2, 18, 14); x.closePath(); }); ink(L.skin, 2.8);   // palm
@@ -2488,6 +2546,11 @@ function drawAvani(out, S, o = {}) {
   const g = c.createLinearGradient(0, 0, S, S); g.addColorStop(0, L.bg); g.addColorStop(1, L.bgDeep);
   c.fillStyle = g; c.fillRect(0, 0, S, S);
   c.fillStyle = 'rgba(255,255,255,.75)';
+  if (xmas) {                                                                    // snowflakes between the dots
+    c.save(); c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 2 * k; c.lineCap = 'round';
+    for (const [fx, fy, fr] of [[22, 120, 9], [232, 124, 8], [40, 30, 7], [214, 248, 7], [236, 30, 6], [18, 236, 6]]) for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; c.beginPath(); c.moveTo((fx - Math.cos(a) * fr) * k, (fy - Math.sin(a) * fr) * k); c.lineTo((fx + Math.cos(a) * fr) * k, (fy + Math.sin(a) * fr) * k); c.stroke(); }
+    c.restore();
+  }
   for (let yy = 0; yy < 7; yy++) for (let xx = 0; xx < 7; xx++) { c.beginPath(); c.arc((xx * 44 + (yy % 2) * 22) * k, (yy * 40 + 8) * k, 9 * k, 0, TAU); c.fill(); }
   c.fillStyle = 'rgba(214,60,120,.18)';
   for (let yy = 0; yy < 256; yy += 7) for (let xx = 0; xx < 256; xx += 7) { const r = 2.2 * Math.max(0, (xx + yy) / 512 - 0.35); if (r > 0.2) { c.beginPath(); c.arc(xx * k, yy * k, r * k, 0, TAU); c.fill(); } }
@@ -2495,9 +2558,9 @@ function drawAvani(out, S, o = {}) {
   for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; c.drawImage(sil, Math.cos(a) * bw, Math.sin(a) * bw); }
   c.drawImage(lay, 0, 0);
 }
-function avaniFrames(S = 192) {
+function avaniFrames(S = 192, outfit) {
   const out = {};
-  for (const [k, o] of [['idle', {}], ['talk', { talk: true }], ['blink', { blink: true }]]) { const c = mk(S, S); drawAvani(c.getContext('2d'), S, o); out[k] = c; }
+  for (const [k, o] of [['idle', {}], ['talk', { talk: true }], ['blink', { blink: true }]]) { const c = mk(S, S); drawAvani(c.getContext('2d'), S, Object.assign({ outfit }, o)); out[k] = c; }
   return out;
 }
 
@@ -2731,10 +2794,11 @@ function show(name) {
   if (name !== 'battle' && TUT.active) endTutorial(true);   // leaving the tutorial early still counts as seen
   if (name !== state.screen || name !== 'battle') avani.hide();
   state.screen = name; $('app').dataset.scr = name;
-  for (const s of ['title', 'select', 'settings', 'battle']) $('scr-' + s).hidden = s !== name;
+  for (const s of ['title', 'select', 'settings', 'shop', 'battle']) $('scr-' + s).hidden = s !== name;
   if (name === 'title') drawTitle($('title-cv'));
   if (name === 'select') { mountGL($('lobby')); renderSelect(); selectTip(); }
   if (name === 'settings') renderSettings();
+  if (name === 'shop') renderShop();
   if (name === 'battle') mountGL($('stage'));
   if (name !== 'battle') { running = false; loopToken++; }
 }
@@ -2775,6 +2839,7 @@ $('b-play').addEventListener('click', () => {
 $('b-tut').addEventListener('click', () => startTutorial());
 $('b-team').addEventListener('click', () => show('select'));
 $('b-settings').addEventListener('click', () => show('settings'));
+$('b-shop').addEventListener('click', () => show('shop'));
 
 // ---------------------------------------------------------- SQUAD SELECT ---
 const validSquad = (sq, f) => (sq || []).filter((id, i, a) => CHARACTERS[id] && CHARACTERS[id].faction === f && a.indexOf(id) === i).slice(0, CONFIG.TEAM_SIZE);
@@ -2928,13 +2993,55 @@ function saveSettings() {
 ['s-size', 's-energy', 's-speed', 's-quality', 's-motion', 's-voice'].forEach(id => $(id).addEventListener('change', saveSettings));
 $('s-clear').addEventListener('click', () => { store.del('squad'); state.squad = []; $('s-note').textContent = 'Saved team cleared.'; });
 
+// ------------------------------------------------------------------ SHOP ---
+// Coins, unlocks and the equipped Avani outfit (saved in the browser when storage works).
+const wallet = (() => {
+  let coins = +store.get('coins', 0) || 0, owned = store.get('owned', []), outfit = store.get('outfit', 'street');
+  if (!Array.isArray(owned)) owned = [];
+  const save = () => { store.set('coins', coins); store.set('owned', owned); store.set('outfit', outfit); };
+  return {
+    coins: () => coins,
+    add(n) { coins += n; save(); return n; },
+    owns: it => it.price === 0 || owned.includes(it.id),
+    buy(it) { if (this.owns(it) || coins < it.price) return false; coins -= it.price; owned.push(it.id); save(); return true; },
+    outfit: () => (GUIDE.outfits[outfit] ? outfit : 'street'),
+    equip(o) { outfit = o; save(); },
+  };
+})();
+const SHOP_PREVIEW = {};
+function renderShop() {
+  $('coins').innerHTML = `<span class="coin"></span>${wallet.coins()}`;
+  $('shop-grid').innerHTML = SHOP.items.map(it => {
+    const o = GUIDE.outfits[it.outfit], own = wallet.owns(it), eq = own && wallet.outfit() === it.outfit;
+    const btn = eq ? '<button class="btn" disabled>Equipped</button>'
+      : own ? `<button class="btn go" data-eq="${it.id}">Equip</button>`
+      : `<button class="btn go" data-buy="${it.id}" ${wallet.coins() < it.price ? 'disabled' : ''}><span class="coin"></span>${it.price}</button>`;
+    return `<div class="shop-card ${eq ? 'eq' : ''}"><canvas data-prev="${it.outfit}" width="256" height="256"></canvas>
+      <div class="sc"><small>Avani outfit${own ? '' : ' · locked'}</small><h4>${esc(o.name)}</h4><p>${esc(it.desc)}</p>${btn}</div></div>`;
+  }).join('');
+  document.querySelectorAll('#shop-grid canvas[data-prev]').forEach(c => {
+    const k = c.dataset.prev; if (!SHOP_PREVIEW[k]) { SHOP_PREVIEW[k] = mk(256, 256); drawAvani(SHOP_PREVIEW[k].getContext('2d'), 256, { outfit: k }); }
+    c.getContext('2d').drawImage(SHOP_PREVIEW[k], 0, 0);
+  });
+  const next = SHOP.items.find(it => !wallet.owns(it));
+  $('shop-note').textContent = next && wallet.coins() < next.price
+    ? `Earn coins in battle: ${SHOP.rewards.win} for a win, ${SHOP.rewards.loss} for a loss. ${next.price - wallet.coins()} more to unlock ${GUIDE.outfits[next.outfit].name}.`
+    : 'Earn coins in battle: every fight pays something.';
+}
+$('shop-grid').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const it = SHOP.items.find(x => x.id === (b.dataset.buy || b.dataset.eq)); if (!it) return;
+  if (b.dataset.buy) { if (!wallet.buy(it)) return; wallet.equip(it.outfit); renderShop(); if (it.line) avani.say(it.line, { autoHide: true }); }
+  else { wallet.equip(it.outfit); renderShop(); avani.say('New look, same me. Let\'s go!', { autoHide: true }); }
+});
+
 // ----------------------------------------------------------------- AVANI ---
 // Guide + announcer panel: talking-head portrait, typewriter text and a spoken line
 // (browser speech synthesis; prefers an Indian English female voice when the device has one).
 const avani = (() => {
   const el = $('avani'), txt = $('av-text'), cv = $('av-face'), cx = cv.getContext('2d'), next = $('av-next'), skip = $('av-skip'), btns = $('av-btns'), mute = $('av-mute');
   let synth = null; try { synth = window.speechSynthesis || null; } catch (e) { synth = null; }
-  let frames = null, drawn = null, full = '', n = 0, seq = 0, pending = null, hideT = 0, raf = 0, lastT = 0;
+  let frames = null, framesFor = null, drawn = null, full = '', n = 0, seq = 0, pending = null, hideT = 0, raf = 0, lastT = 0;
   let mouthT = 0, mouthOpen = false, blinkAt = 0, speaking = false, voice = null, voiceOk = false, waiting = false;
   const MALE = /\b(rishi|ravi|prabhat|hemant|madhur|kumar|male|david|mark|guy|george|daniel|fred|alex|thomas|oliver)\b/i;
   function pickVoice() {
@@ -2984,7 +3091,7 @@ const avani = (() => {
   function say(text, o = {}) {
     settle(); clearTimeout(hideT);
     const id = ++seq;
-    if (!frames) { try { frames = avaniFrames(); } catch (e) { frames = {}; } drawn = null; }
+    if (!frames || framesFor !== wallet.outfit()) { framesFor = wallet.outfit(); try { frames = avaniFrames(192, framesFor); } catch (e) { frames = {}; } drawn = null; }
     full = text; n = 0; txt.textContent = ''; waiting = !!o.wait;
     el.hidden = false; document.body.classList.add('av-on');
     el.style.top = state.screen === 'select' ? Math.round($('lobby').getBoundingClientRect().top + 8) + 'px' : '';   // keep the crew tabs clear
@@ -3041,7 +3148,7 @@ function selectTip() {
 // -------------------------------------------------------------- TUTORIAL ---
 // Vaibhav vs a training dummy. Steps (data: TUTORIAL) lock the ability tiles to one slot at a time.
 const TUT = { active: false, step: 0, again: false, quips: 0 };
-let tutSeenMem = false;
+let tutSeenMem = false, tutPaid = false;
 const tutorialSeen = () => tutSeenMem || store.get('tutorialDone', false);
 function startTutorial() {
   Object.assign(TUT, { active: true, step: 0, again: false, quips: 0 });
@@ -3198,6 +3305,7 @@ async function battleLoop(tok) {
   if (tok !== loopToken) return;
   if (TUT.active) {
     for (const line of TUTORIAL.outro) { await avani.say(line, { wait: true }); if (tok !== loopToken) return; }
+    if (!tutPaid && !store.get('tutorialPaid', false)) { tutPaid = true; store.set('tutorialPaid', true); wallet.add(SHOP.rewards.tutorial); await avani.say(`Here's ${SHOP.rewards.tutorial} coins to start. Spend them in the Shop!`, { wait: true }); if (tok !== loopToken) return; }
     endTutorial(true); show('select'); return;
   }
   showResult();
@@ -3507,7 +3615,8 @@ function showResult() {
   if (!draw) announce(win ? 'win' : 'lose', { team: (win ? pf : ef).name }, true);
   $('res-sub').textContent = draw ? 'Nobody runs Brown Town today.' : `${(win ? pf : ef).name} take the block.`;
   const mine = B.teams[0], mvp = B.units.reduce((m, x) => x.stats.dealt > m.stats.dealt ? x : m);
-  $('res-stats').innerHTML = `<div><b>${B.turn}</b>Turns</div><div><b>${mine.filter(x => x.alive).length}/${mine.length}</b>Standing</div><div><b>${esc(mvp.name)}</b>Top damage</div>`;
+  const earned = wallet.add(draw ? SHOP.rewards.draw : win ? SHOP.rewards.win : SHOP.rewards.loss);
+  $('res-stats').innerHTML = `<div><b><span class="coin"></span>+${earned}</b>Coins</div><div><b>${B.turn}</b>Turns</div><div><b>${mine.filter(x => x.alive).length}/${mine.length}</b>Standing</div><div><b>${esc(mvp.name)}</b>Top damage</div>`;
   $('result').hidden = false; $('r-rematch').focus();
 }
 
