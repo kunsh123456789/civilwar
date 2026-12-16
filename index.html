@@ -524,12 +524,12 @@ const EFFECTS = {
 // Placeholder kits. Every effect and every target type is used at least once.
 const ABILITIES = {
   // ======== DHRUV (Gaddis, Blaster) ========
-  dhruv_basic: { name: 'Finger Guns', target: 'enemy', anim: 'ranged', energyGain: 1,
-    desc: 'Pew pew. 110% damage to one enemy. 30% chance of Defense Down (1).',
-    steps: [{ do: 'damage', mult: 1.1 }, { do: 'apply', effect: 'defense_down', duration: 1, chance: 0.3 }] },
-  dhruv_special: { name: 'Group Chat Roast', target: 'splash', anim: 'ranged', cost: 2, cooldown: 2,
-    desc: '150% damage to the target and 75% to adjacent enemies. Blinds the main target (1).',
-    steps: [{ do: 'damage', mult: 1.5, splash: 0.5 }, { do: 'apply', effect: 'blind', duration: 1, to: 'primary' }] },
+  dhruv_basic: { name: 'Nap', target: 'enemy', anim: 'ranged', energyGain: 1, icon: 'zzz',
+    desc: '100% damage. So boring the target might doze off: 15% chance to Stun (1).',
+    steps: [{ do: 'damage', mult: 1.0 }, { do: 'apply', effect: 'stun', duration: 1, chance: 0.15 }] },
+  dhruv_special: { name: 'Shahi Paneer', target: 'splash', anim: 'ranged', cost: 2, cooldown: 2, icon: 'bowl',
+    desc: 'Hurls a steaming bowl: 150% damage to the target and 75% to adjacent enemies. The target gets Defense Down (2).',
+    steps: [{ do: 'damage', mult: 1.5, splash: 0.5 }, { do: 'apply', effect: 'defense_down', duration: 2, to: 'primary' }] },
   dhruv_ult: { name: 'Main Character Moment', target: 'enemy', anim: 'ranged', cost: 6,
     desc: '300% damage that ignores 30% of armor. Applies Heal Block (2).',
     steps: [{ do: 'damage', mult: 3.0, pierce: 0.3 }, { do: 'apply', effect: 'heal_block', duration: 2 }] },
@@ -539,12 +539,13 @@ const ABILITIES = {
     steps: [{ do: 'apply', effect: 'offense_up', duration: 1, to: 'self' }] },
 
   // ======== PRANAV (Gaddis, Protector) ========
-  pranav_basic: { name: 'Elbow Check', target: 'enemy', anim: 'melee', energyGain: 1,
-    desc: '90% damage. 50% chance of Offense Down (1).',
+  pranav_basic: { name: 'Smoke', target: 'enemy', anim: 'melee', energyGain: 1, icon: 'cloud',
+    desc: '90% damage. Smoke in the face: 50% chance of Offense Down (1).',
     steps: [{ do: 'damage', mult: 0.9 }, { do: 'apply', effect: 'offense_down', duration: 1, chance: 0.5 }] },
-  pranav_special: { name: 'Hold My Backpack', target: 'self', anim: 'support', cost: 2, cooldown: 3,
-    desc: 'Gain Taunt (2) and Defense Up (2). All allies gain Deflect (1).',
-    steps: [{ do: 'apply', effect: 'taunt', duration: 2 }, { do: 'apply', effect: 'defense_up', duration: 2 },
+  pranav_special: { name: 'Golf', target: 'enemy', anim: 'melee', cost: 2, cooldown: 3, icon: 'golf',
+    desc: 'Fore! 110% damage and -30% turn meter. Pranav gains Taunt (2) and Defense Up (2); all allies gain Deflect (1).',
+    steps: [{ do: 'damage', mult: 1.1 }, { do: 'tm', amount: -0.3 },
+            { do: 'apply', effect: 'taunt', duration: 2, to: 'self' }, { do: 'apply', effect: 'defense_up', duration: 2, to: 'self' },
             { do: 'apply', effect: 'deflect', duration: 1, to: 'all_allies' }] },
   pranav_ult: { name: 'Unbreakable Lunch Tray', target: 'all_allies', anim: 'support', cost: 6,
     desc: 'All allies gain Barrier (20% max HP), Defense Up (2) and Immunity (1).',
@@ -555,11 +556,11 @@ const ABILITIES = {
     steps: [{ do: 'apply', effect: 'taunt', duration: 1, to: 'self' }, { do: 'apply', effect: 'barrier', value: 0.15, to: 'self' }] },
 
   // ======== AYAAN (Gaddis, Support) ========
-  ayaan_basic: { name: 'Water Bottle Toss', target: 'enemy', anim: 'ranged', energyGain: 1,
-    desc: '80% damage, then heal the most hurt ally for 6% max HP.',
+  ayaan_basic: { name: 'Yellow Heart', target: 'enemy', anim: 'ranged', energyGain: 1, icon: 'heart',
+    desc: '80% damage, then the most hurt ally gets a yellow heart: heal 6% max HP.',
     steps: [{ do: 'damage', mult: 0.8 }, { do: 'heal', pct: 0.06, to: 'lowest_ally' }] },
-  ayaan_special: { name: 'Group Hug', target: 'all_allies', anim: 'support', cost: 2, cooldown: 2,
-    desc: 'Heal all allies 12% max HP and cleanse 1 debuff from each.',
+  ayaan_special: { name: 'Laddus', target: 'all_allies', anim: 'support', cost: 2, cooldown: 2, icon: 'laddu',
+    desc: 'Laddus for the squad: heal all allies 12% max HP and cleanse 1 debuff from each.',
     steps: [{ do: 'heal', pct: 0.12 }, { do: 'cleanse', count: 1 }] },
   ayaan_ult: { name: 'Pizza Party', target: 'all_allies', anim: 'support', cost: 6,
     desc: 'Heal all allies 20%, grant Regeneration (2), Speed Up (2) and +15% turn meter.',
@@ -585,12 +586,12 @@ const ABILITIES = {
     steps: [{ do: 'apply', effect: 'offense_up', duration: 1, to: 'self' }] },
 
   // ======== ARHAM (Avagads, Blaster) ========
-  arham_basic: { name: 'Spitball Sniper', target: 'enemy', anim: 'ranged', energyGain: 1,
-    desc: '110% damage to one enemy.',
-    steps: [{ do: 'damage', mult: 1.1 }] },
-  arham_special: { name: 'Pop Quiz', target: 'enemy', anim: 'ranged', cost: 2, cooldown: 2,
-    desc: '170% damage and Defense Down (2).',
-    steps: [{ do: 'damage', mult: 1.7 }, { do: 'apply', effect: 'defense_down', duration: 2 }] },
+  arham_basic: { name: 'Radar', target: 'enemy', anim: 'ranged', energyGain: 1, icon: 'radar',
+    desc: '110% damage that ignores 20% of armor. He always knows where you are.',
+    steps: [{ do: 'damage', mult: 1.1, pierce: 0.2 }] },
+  arham_special: { name: 'Israel', target: 'enemy', anim: 'ranged', cost: 2, cooldown: 2, icon: 'dome',
+    desc: 'Dome up: Arham gains Barrier (12% max HP), then 150% damage to one enemy.',
+    steps: [{ do: 'apply', effect: 'barrier', value: 0.12, to: 'self' }, { do: 'damage', mult: 1.5 }] },
   arham_ult: { name: 'Final Boss Energy', target: 'all_enemies', anim: 'ranged', cost: 6,
     desc: '120% damage to all enemies. 50% chance of Offense Down (1) on each.',
     steps: [{ do: 'damage', mult: 1.2 }, { do: 'apply', effect: 'offense_down', duration: 1, chance: 0.5 }] },
@@ -600,11 +601,11 @@ const ABILITIES = {
     steps: [{ do: 'apply', effect: 'offense_up', duration: 1, to: 'self' }] },
 
   // ======== KUNSH (Avagads, Controller) ========
-  kunsh_basic: { name: 'Pocket Sand', target: 'enemy', anim: 'ranged', energyGain: 1,
-    desc: '90% damage. 40% chance to Blind (1).',
+  kunsh_basic: { name: 'Dandruff', target: 'enemy', anim: 'ranged', energyGain: 1, icon: 'flakes',
+    desc: '90% damage. Flakes in the eyes: 40% chance to Blind (1).',
     steps: [{ do: 'damage', mult: 0.9 }, { do: 'apply', effect: 'blind', duration: 1, chance: 0.4 }] },
-  kunsh_special: { name: 'Big Yawn', target: 'all_enemies', anim: 'support', cost: 2, cooldown: 2,
-    desc: '45% damage to all enemies, Slow (2) and -20% turn meter.',
+  kunsh_special: { name: 'Theory of Gravitation', target: 'all_enemies', anim: 'support', cost: 2, cooldown: 2, icon: 'apple',
+    desc: 'Everything gets heavier: 45% damage to all enemies, Slow (2) and -20% turn meter.',
     steps: [{ do: 'damage', mult: 0.45 }, { do: 'apply', effect: 'slow', duration: 2 }, { do: 'tm', amount: -0.2 }] },
   kunsh_ult: { name: 'Nap Time', target: 'enemy', anim: 'melee', cost: 6,
     desc: '150% damage, Stun (1) and -40% turn meter.',
@@ -632,12 +633,12 @@ const ABILITIES = {
   dummy_idle: { name: 'Stand There', target: 'self', anim: 'none', desc: 'Does absolutely nothing.', steps: [] },
 
   // ======== KUSH (Avagads, Brawler) ========
-  kush_basic: { name: 'Knuckle Sandwich', target: 'enemy', anim: 'melee', energyGain: 1,
-    desc: '100% damage. 70% chance to apply Bleed (2).',
+  kush_basic: { name: 'Tickle', target: 'enemy', anim: 'melee', energyGain: 1, icon: 'feather',
+    desc: '100% damage. Laughing so hard it hurts: 70% chance to apply Bleed (2).',
     steps: [{ do: 'damage', mult: 1.0 }, { do: 'apply', effect: 'bleed', duration: 2, chance: 0.7 }] },
-  kush_special: { name: 'Combo Breaker', target: 'enemy', anim: 'melee', cost: 2, cooldown: 2,
-    desc: 'Two hits of 80%, then 2 stacks of Bleed (2).',
-    steps: [{ do: 'damage', mult: 0.8, hits: 2 }, { do: 'apply', effect: 'bleed', duration: 2, stacks: 2 }] },
+  kush_special: { name: 'AK-47', target: 'random', hits: 4, anim: 'ranged', cost: 2, cooldown: 2, icon: 'rifle',
+    desc: 'Sprays the block: 4 hits of 45% on random enemies. Each hit has a 60% chance to apply Bleed (2).',
+    steps: [{ do: 'damage', mult: 0.45 }, { do: 'apply', effect: 'bleed', duration: 2, chance: 0.6 }] },
   kush_ult: { name: 'Rage Quit', target: 'enemy', anim: 'melee', cost: 6,
     desc: '200% damage, +40% per Bleed stack, then consumes the Bleed. Gain Speed Up (2).',
     steps: [{ do: 'damage', mult: 2.0, bonusPerStack: { effect: 'bleed', mult: 0.4 } }, { do: 'clear', effect: 'bleed' },
@@ -648,11 +649,11 @@ const ABILITIES = {
             { do: 'tm', amount: 0.3, to: 'self' }] },
 
   // ======== RITWIK (Avagads, Support) ========
-  ritwik_basic: { name: 'Pep Talk Slap', target: 'enemy', anim: 'melee', energyGain: 1,
-    desc: '80% damage. The most hurt ally gains +10% turn meter.',
-    steps: [{ do: 'damage', mult: 0.8 }, { do: 'tm', amount: 0.1, to: 'lowest_ally' }] },
-  ritwik_special: { name: 'Hype Juice', target: 'ally', anim: 'support', cost: 2, cooldown: 2,
-    desc: 'One ally: heal 18%, cleanse all debuffs, Offense Up (2), +25% turn meter.',
+  ritwik_basic: { name: 'Candle Blast', target: 'enemy', anim: 'ranged', energyGain: 1, icon: 'candle',
+    desc: '80% fire damage, 40% chance to burn (Bleed 2). The most hurt ally gains +10% turn meter.',
+    steps: [{ do: 'damage', mult: 0.8 }, { do: 'apply', effect: 'bleed', duration: 2, chance: 0.4 }, { do: 'tm', amount: 0.1, to: 'lowest_ally' }] },
+  ritwik_special: { name: 'Superman', target: 'ally', anim: 'support', cost: 2, cooldown: 2, icon: 'cape',
+    desc: 'Flies in to save one ally: heal 18%, cleanse all debuffs, Offense Up (2), +25% turn meter.',
     steps: [{ do: 'heal', pct: 0.18 }, { do: 'cleanse', count: 99 }, { do: 'apply', effect: 'offense_up', duration: 2 },
             { do: 'tm', amount: 0.25 }] },
   ritwik_ult: { name: 'Snack Run', target: 'all_allies', anim: 'support', cost: 6,
@@ -664,12 +665,12 @@ const ABILITIES = {
     steps: [{ do: 'heal', pct: 0.04, to: 'lowest_ally' }] },
 
   // ======== NAMISH (Avagads, Controller) ========
-  namish_basic: { name: 'Wet Willy', target: 'enemy', anim: 'melee', energyGain: 1,
-    desc: '90% damage. 50% chance to Slow (1).',
-    steps: [{ do: 'damage', mult: 0.9 }, { do: 'apply', effect: 'slow', duration: 1, chance: 0.5 }] },
-  namish_special: { name: 'Group Project', target: 'random', hits: 3, anim: 'ranged', cost: 2, cooldown: 2,
-    desc: '3 random hits of 60%. Each has a 50% chance of Ability Block (1).',
-    steps: [{ do: 'damage', mult: 0.6 }, { do: 'apply', effect: 'ability_block', duration: 1, chance: 0.5 }] },
+  namish_basic: { name: 'Smoke', target: 'enemy', anim: 'ranged', energyGain: 1, icon: 'cloud',
+    desc: '90% damage. 40% chance to Blind (1).',
+    steps: [{ do: 'damage', mult: 0.9 }, { do: 'apply', effect: 'blind', duration: 1, chance: 0.4 }] },
+  namish_special: { name: 'Api Serious', target: 'enemy', anim: 'ranged', cost: 2, cooldown: 2, icon: 'serious',
+    desc: 'No more jokes: removes 1 buff, 150% damage and Ability Block (1).',
+    steps: [{ do: 'dispel', count: 1 }, { do: 'damage', mult: 1.5 }, { do: 'apply', effect: 'ability_block', duration: 1 }] },
   namish_ult: { name: 'Fire Drill', target: 'all_enemies', anim: 'ranged', cost: 6,
     desc: '90% damage to all enemies, remove 1 buff, -30% turn meter, 60% chance of Ability Block (1).',
     steps: [{ do: 'damage', mult: 0.9 }, { do: 'dispel', count: 1 }, { do: 'tm', amount: -0.3 },
@@ -2699,6 +2700,65 @@ const GLYPHS = {
   dumbbell(c) { c.beginPath(); rr(c, -24, -5, 48, 10, 4); c.fill(); for (const s of [1, -1]) { c.beginPath(); rr(c, s * 26 - 7, -22, 14, 44, 4); c.fill(); c.beginPath(); rr(c, s * 36 - 4, -14, 8, 28, 3); c.fill(); } },
   bottle(c) { for (const [dx, r] of [[-13, -0.18], [13, 0.18]]) { c.save(); c.translate(dx, 4); c.rotate(r); c.beginPath(); rr(c, -9, -10, 18, 36, 5); c.fill(); c.fillRect(-4, -26, 8, 18); c.fillRect(-5, -31, 10, 5); c.restore(); } },
   swirl(c) { c.lineWidth = 6; c.beginPath(); for (let i = 0; i < 60; i++) { const a = i / 60 * TAU * 2.2, r = 2 + i * 0.5; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.stroke(); },
+  bowl(c) {        // steaming bowl
+    c.beginPath(); c.moveTo(-32, -2); c.lineTo(32, -2); c.quadraticCurveTo(30, 28, 0, 30); c.quadraticCurveTo(-30, 28, -32, -2); c.fill();
+    c.fillRect(-12, 28, 24, 6); c.lineWidth = 5;
+    for (const x of [-14, 0, 14]) { c.beginPath(); c.moveTo(x, -10); c.bezierCurveTo(x - 8, -18, x + 8, -24, x, -34); c.stroke(); }
+  },
+  cloud(c) { for (const [x, y, r] of [[-16, 6, 15], [0, -6, 19], [17, 4, 15], [-26, 16, 10], [27, 15, 10], [3, 12, 16]]) { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); }
+    c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.arc(-4, 14, 9, 0, TAU); c.fill(); },
+  golf(c) {        // club + ball on a tee
+    c.lineWidth = 6; c.beginPath(); c.moveTo(22, -34); c.lineTo(-10, 22); c.stroke();
+    c.beginPath(); c.moveTo(-10, 20); c.quadraticCurveTo(-30, 30, -28, 22); c.lineTo(-12, 14); c.closePath(); c.fill();
+    c.beginPath(); c.arc(18, 14, 9, 0, TAU); c.fill(); c.fillRect(16, 22, 4, 10);
+    c.fillStyle = 'rgba(0,0,0,.3)'; for (const [dx, dy] of [[-3, -2], [3, 1], [-1, 4]]) { c.beginPath(); c.arc(18 + dx, 14 + dy, 1.5, 0, TAU); c.fill(); }
+  },
+  heart(c) { c.beginPath(); c.moveTo(0, 30); c.bezierCurveTo(-40, 4, -26, -34, 0, -14); c.bezierCurveTo(26, -34, 40, 4, 0, 30); c.fill();
+    c.fillStyle = 'rgba(0,0,0,.2)'; c.beginPath(); c.arc(12, -10, 5, 0, TAU); c.fill(); },
+  laddu(c) {       // pyramid of sweets
+    for (const [x, y] of [[-18, 16], [0, 16], [18, 16], [-9, -2], [9, -2], [0, -20]]) {
+      c.beginPath(); c.arc(x, y, 11, 0, TAU); c.fill();
+      c.save(); c.fillStyle = 'rgba(0,0,0,.28)'; for (let i = 0; i < 5; i++) { const a = i * 1.3 + x; c.fillRect(x + Math.cos(a) * 5, y + Math.sin(a) * 5, 2.5, 2.5); } c.restore();
+    }
+  },
+  radar(c) { c.lineWidth = 4; for (const r of [12, 23, 34]) { c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke(); }
+    c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 34, -1.6, -0.6); c.closePath(); c.fill();
+    c.beginPath(); c.arc(14, 16, 5, 0, TAU); c.fill(); },
+  dome(c) { c.lineWidth = 5; c.beginPath(); c.arc(0, 22, 34, Math.PI, TAU); c.stroke(); c.fillRect(-38, 20, 76, 6);
+    c.globalAlpha = 0.35; c.beginPath(); c.arc(0, 22, 34, Math.PI, TAU); c.fill(); c.globalAlpha = 1;
+    c.lineWidth = 3; c.beginPath(); c.arc(0, 22, 20, Math.PI, TAU); c.stroke(); c.beginPath(); c.moveTo(0, 22); c.lineTo(0, -12); c.stroke(); },
+  flakes(c) { c.lineWidth = 3.5;
+    for (const [x, y, r] of [[-14, -12, 13], [16, -2, 10], [-8, 20, 9], [20, 24, 6], [-28, 10, 5]]) for (let i = 0; i < 3; i++) {
+      const a = i * Math.PI / 3; c.beginPath(); c.moveTo(x - Math.cos(a) * r, y - Math.sin(a) * r); c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); c.stroke(); } },
+  apple(c) {       // falling apple with motion lines
+    c.beginPath(); c.arc(-7, 8, 17, 0, TAU); c.arc(7, 8, 17, 0, TAU); c.fill();
+    c.lineWidth = 4; c.beginPath(); c.moveTo(0, -8); c.lineTo(3, -20); c.stroke();
+    c.beginPath(); c.ellipse(12, -18, 9, 4.5, -0.5, 0, TAU); c.fill();
+    c.lineWidth = 3; for (const x of [-20, -6, 8]) { c.beginPath(); c.moveTo(x, -38); c.lineTo(x, -28); c.stroke(); } },
+  feather(c) { c.save(); c.rotate(-0.7);
+    c.beginPath(); c.moveTo(0, -36); c.quadraticCurveTo(18, -8, 4, 26); c.lineTo(-4, 26); c.quadraticCurveTo(-18, -8, 0, -36); c.fill();
+    c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(0, -30); c.lineTo(0, 36); c.stroke();
+    for (let y = -20; y < 20; y += 8) { c.beginPath(); c.moveTo(0, y); c.lineTo(9, y - 6); c.moveTo(0, y); c.lineTo(-9, y - 6); c.stroke(); }
+    c.restore(); },
+  rifle(c) {       // generic assault rifle silhouette
+    c.fillRect(-36, -8, 46, 10); c.fillRect(8, -6, 30, 5);                 // body + barrel
+    c.beginPath(); c.moveTo(-36, -8); c.lineTo(-44, 10); c.lineTo(-34, 12); c.lineTo(-26, 2); c.closePath(); c.fill();   // stock
+    c.beginPath(); c.moveTo(-6, 2); c.quadraticCurveTo(0, 22, 8, 22); c.lineTo(12, 18); c.quadraticCurveTo(4, 14, 4, 2); c.closePath(); c.fill();   // curved mag
+    c.fillRect(-22, 2, 7, 14); c.fillRect(28, -12, 3, 6);
+    c.globalAlpha = 0.8; for (const [x, y] of [[44, -10], [50, -2], [44, 4]]) { c.beginPath(); c.arc(x, y, 3, 0, TAU); c.fill(); } c.globalAlpha = 1; },
+  candle(c) { c.beginPath(); rr(c, -11, -4, 22, 36, 3); c.fill();
+    c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(-11, 4, 22, 4); c.fillRect(-11, 16, 22, 4); c.fillStyle = '#fff';
+    c.beginPath(); c.moveTo(0, -38); c.quadraticCurveTo(14, -16, 0, -8); c.quadraticCurveTo(-14, -16, 0, -38); c.fill();
+    c.lineWidth = 3; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * 16, -26); c.lineTo(s * 24, -32); c.stroke(); } },
+  cape(c) {        // flying figure with a cape and a raised fist
+    c.beginPath(); c.arc(-20, -16, 8, 0, TAU); c.fill();
+    c.beginPath(); rr(c, -14, -14, 40, 12, 6); c.fill(); c.beginPath(); rr(c, 22, -20, 14, 10, 4); c.fill();
+    c.beginPath(); c.moveTo(-12, -10); c.quadraticCurveTo(-4, 18, 26, 30); c.lineTo(10, 10); c.lineTo(-2, 22); c.quadraticCurveTo(-10, 6, -16, -4); c.closePath(); c.fill();
+    c.lineWidth = 3; for (const y of [-26, -8, 8]) { c.beginPath(); c.moveTo(-44, y + 8); c.lineTo(-32, y + 6); c.stroke(); } },
+  serious(c) {     // narrowed eyes + flat mouth
+    c.beginPath(); c.moveTo(-32, -14); c.lineTo(-6, -4); c.lineTo(-6, 4); c.lineTo(-30, 0); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(32, -14); c.lineTo(6, -4); c.lineTo(6, 4); c.lineTo(30, 0); c.closePath(); c.fill();
+    c.beginPath(); rr(c, -16, 18, 32, 6, 3); c.fill(); },
 };
 function iconKind(ab) {
   if (ab.icon) return ab.icon;
@@ -4216,7 +4276,7 @@ if (hot && hot.snapshot) hot.snapshot(() => ({ screen: state.screen, faction: st
 if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
 
 // Debug / balancing handle: open the console and try BT.simulate(['dhruv','pranav','ayaan','gaddis_recruit'], ['arham','kunsh','kush','ritwik'], 200)
-window.BT = { CONFIG, FACTIONS, EFFECTS, ABILITIES, CHARACTERS, Battle, AI, simulate, drawAvani, MUSIC, get battle() { return B; },
+window.BT = { CONFIG, FACTIONS, EFFECTS, ABILITIES, CHARACTERS, Battle, AI, simulate, drawAvani, MUSIC, abilityIcon, get battle() { return B; },
   screenOf(u) { const a = A(u), r = $('stage').getBoundingClientRect(), p = a && W3.battle ? project(a.chest, W3.battle.camera) : null; return p ? { x: r.left + p.x, y: r.top + p.y } : null; } };
 })();
 </script>
