@@ -29,6 +29,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .title-ui.in{opacity:1;transform:none}
 .title-ui .btn{width:min(330px,100%);font-size:24px}
 .title-ui small{color:var(--mute);font-size:13px;text-align:center}
+.t-gate{position:absolute;inset:0;z-index:5;border:0;background:transparent;color:#fff;font:italic 900 clamp(22px,4vw,34px)/1 var(--disp);text-transform:uppercase;letter-spacing:.08em;animation:gate 1.3s ease-in-out infinite}
+@keyframes gate{50%{opacity:.35}}
+.btn.danger{color:#ffb4a8;box-shadow:inset 0 0 0 2px #8f241c}
+.btn.danger.armed{background:linear-gradient(#ff5e36,#c4211b);color:#fff}
 
 /* ---------- select ---------- */
 #scr-select{display:grid;grid-template-rows:auto minmax(0,1fr)}
@@ -213,7 +217,7 @@ body.av-on #prompt{display:none}
   #av-text{font-size:13.5px}
 }
 @media(prefers-reduced-motion:reduce){#avani.pop,.ab.hint{animation:none}}
-@media(prefers-reduced-motion:reduce){.title-ui{transition:none}#ult div{animation-duration:.01s}.ab{transition:none}}
+@media(prefers-reduced-motion:reduce){.title-ui{transition:none}.t-gate{animation:none}#ult div{animation-duration:.01s}.ab{transition:none}}
 </style>
 </head>
 <body>
@@ -222,6 +226,7 @@ body.av-on #prompt{display:none}
   <!-- ================= TITLE ================= -->
   <section id="scr-title" class="screen">
     <canvas id="title-cv" aria-hidden="true"></canvas>
+    <button id="t-gate" class="t-gate" hidden>Tap to start</button>
     <h1 class="sr">Brown Town: Civil War</h1>
     <div class="title-ui">
       <button class="btn go" id="b-play">Play</button>
@@ -274,8 +279,11 @@ body.av-on #prompt{display:none}
       <label>Battle speed <select id="s-speed"><option value="1">1x</option><option value="2">2x</option><option value="3">3x</option></select></label>
       <label>Graphics <select id="s-quality"><option value="high">High (shadows, rain)</option><option value="low">Low (faster on phones)</option></select></label>
       <label class="chk"><input type="checkbox" id="s-voice"> Avani's voice (spoken guide and announcer)</label>
+      <label class="chk"><input type="checkbox" id="s-sfx"> Sound effects</label>
       <label class="chk"><input type="checkbox" id="s-motion"> Reduce motion (no camera shake, rain or idle sway)</label>
       <button class="btn" id="s-clear">Forget saved team</button>
+      <button class="btn danger" id="s-reset">Reset to beginning</button>
+      <p class="hint">Reset erases coins, outfits, your team and settings, then starts over from the title and tutorial.</p>
       <p class="hint" id="s-note">Settings are saved in this browser when storage is available.</p>
       <p class="hint credit">Avani's voice: &ldquo;Jessica&rdquo; by ElevenLabs. Lines without a recording use your device's speech.</p>
     </div>
@@ -339,6 +347,8 @@ body.av-on #prompt{display:none}
    =============================================================================
    One file. three.js (r128, from cdnjs) draws the 3D scenes; everything else is
    plain JavaScript. No image, font or audio files: all art is generated in code.
+   Title sound effects are synthesised (SFX, Web Audio); Avani's recorded lines
+   are embedded as base64 (VOICE). Settings > Reset to beginning wipes saves.
 
    Sections, in order:
      1. DATA      CONFIG, FACTIONS, EFFECTS, ABILITIES, CHARACTERS   <- edit here
@@ -2736,8 +2746,93 @@ function drawFxBadge(c, x, y, s, rec) {
 /* =============================================================================
    5c. TITLE — huge wide "BROWN TOWN" slams down, then a red "Civil War" tag
        is sprayed over it. Click/tap or any key skips the animation.
+       Sound effects are synthesised with Web Audio (no audio files). Browsers
+       only allow sound after a tap, so the first load shows "Tap to start".
    ============================================================================= */
-const TITLE = { played: false, t0: 0, raf: 0, layers: null, parts: [], shake: 0, flash: 0, fired: {}, cv: null };
+const SFX = (() => {
+  let ac = null, bus = null, verb = null, noiseBuf = null, crush = null;
+  function ctx() {
+    if (ac) return ac;
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+    try { ac = new AC(); } catch (e) { return null; }
+    const comp = ac.createDynamicsCompressor();
+    comp.threshold.value = -16; comp.knee.value = 8; comp.ratio.value = 6; comp.attack.value = 0.002; comp.release.value = 0.25;
+    comp.connect(ac.destination);
+    bus = ac.createGain(); bus.gain.value = 0.85; bus.connect(comp);
+    const sr = ac.sampleRate, len = Math.floor(sr * 1.6), ir = ac.createBuffer(2, len, sr);   // generated room reverb
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.4); }
+    verb = ac.createConvolver(); verb.buffer = ir;
+    const vg = ac.createGain(); vg.gain.value = 0.32; verb.connect(vg); vg.connect(comp);
+    noiseBuf = ac.createBuffer(1, sr * 2, sr); const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    crush = ac.createWaveShaper(); const cu = new Float32Array(1024);          // soft clip for a fatter thump
+    for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cu[i] = Math.tanh(x * 2.6); }
+    crush.curve = cu; crush.connect(bus);
+    return ac;
+  }
+  const on = () => typeof settings === 'undefined' || settings.sfx !== false;
+  const live = () => on() && ctx() && ac.state === 'running';
+  function send(node, dest, wet) {
+    node.connect(dest || bus);
+    if (wet) { const g = ac.createGain(); g.gain.value = wet; node.connect(g); g.connect(verb); }
+  }
+  function env(g, t, peak, attack, dur) {
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  }
+  function noise(t, o) {
+    const s = ac.createBufferSource(); s.buffer = noiseBuf; s.playbackRate.value = o.rate || 1;
+    const f = ac.createBiquadFilter(); f.type = o.type || 'lowpass'; f.Q.value = o.q || 0.8;
+    f.frequency.setValueAtTime(o.f0, t); if (o.f1) f.frequency.exponentialRampToValueAtTime(o.f1, t + o.dur);
+    const g = ac.createGain(); env(g, t, o.gain, o.attack || 0.004, o.dur);
+    s.connect(f); f.connect(g); send(g, o.dest, o.wet);
+    s.start(t, Math.random() * 1.5); s.stop(t + o.dur + 0.05);
+  }
+  function tone(t, o) {
+    const s = ac.createOscillator(); s.type = o.type || 'sine';
+    s.frequency.setValueAtTime(o.f0, t); if (o.f1) s.frequency.exponentialRampToValueAtTime(o.f1, t + (o.bend || o.dur));
+    if (o.detune) s.detune.value = o.detune;
+    const g = ac.createGain(); env(g, t, o.gain, o.attack || 0.003, o.dur);
+    let n = s;
+    if (o.lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(o.lp, t); if (o.lp1) f.frequency.exponentialRampToValueAtTime(o.lp1, t + o.dur); s.connect(f); n = f; }
+    n.connect(g); send(g, o.dest, o.wet);
+    s.start(t); s.stop(t + o.dur + 0.05);
+  }
+  return {
+    // true when sound is on but the browser is waiting for a tap before it will play anything
+    needsTap() { return on() && !!ctx() && ac.state !== 'running'; },
+    unlock() {
+      if (!ctx()) return Promise.resolve();
+      let p = null; try { if (ac.state !== 'running') p = ac.resume(); } catch (e) { /* ignore */ }
+      try { const s = ac.createBufferSource(); s.buffer = ac.createBuffer(1, 1, 22050); s.connect(ac.destination); s.start(0); } catch (e) { /* ignore */ }
+      return Promise.race([Promise.resolve(p).catch(() => {}), new Promise(r => setTimeout(r, 400))]);
+    },
+    // falling-letter whoosh that peaks right on impact (sec = fall time)
+    whoosh(sec, red) {
+      if (!live()) return; const t = ac.currentTime;
+      if (red) { noise(t, { type: 'highpass', f0: 3500, f1: 6500, dur: sec + 0.22, gain: 0.32, attack: 0.03, q: 0.5, wet: 0.2 }); return; }  // spray can "pssht"
+      noise(t, { type: 'bandpass', f0: 260, f1: 2600, dur: sec + 0.02, gain: 0.5, attack: sec * 0.85, q: 1.4, wet: 0.25 });
+    },
+    // the letters hit the ground. big: heavier and lower
+    slam(big) {
+      if (!live()) return; const t = ac.currentTime + 0.005, k = big ? 1 : 0.85;
+      tone(t, { f0: big ? 120 : 140, f1: big ? 34 : 40, bend: 0.32, dur: 0.75, gain: 0.95 * k, dest: crush });            // sub thump
+      tone(t, { type: 'triangle', f0: big ? 240 : 290, f1: 70, bend: 0.12, dur: 0.22, gain: 0.45 * k, dest: crush });   // body knock
+      noise(t, { type: 'highpass', f0: 1600, dur: 0.07, gain: 0.55 * k, attack: 0.001 });                                 // crack
+      noise(t, { type: 'lowpass', f0: 900, f1: 90, dur: big ? 1.1 : 0.85, gain: 0.55 * k, attack: 0.004, wet: 0.7 });     // rumble + debris
+      noise(t + 0.04, { type: 'bandpass', f0: 3200, f1: 1800, dur: 0.35, gain: 0.12, attack: 0.01, q: 2, rate: 0.6, wet: 0.4 }); // grit
+    },
+    // the red "Civil War" tag lands: a stab chord with a hit, then spray hiss
+    tag() {
+      if (!live()) return; const t = ac.currentTime + 0.005;
+      for (const [f, d] of [[110, -8], [110, 9], [164.8, 0], [220, -5], [261.6, 6], [329.6, 0]])
+        tone(t, { type: 'sawtooth', f0: f, detune: d, dur: 0.9, gain: 0.11, attack: 0.004, lp: 3800, lp1: 380, wet: 0.55 });
+      tone(t, { f0: 160, f1: 45, bend: 0.25, dur: 0.5, gain: 0.7, dest: crush });
+      noise(t, { type: 'bandpass', f0: 1400, f1: 700, dur: 0.22, gain: 0.7, attack: 0.001, q: 0.9, wet: 0.5 });
+      noise(t + 0.08, { type: 'highpass', f0: 5200, dur: 0.5, gain: 0.16, attack: 0.05, q: 0.4 });
+    },
+  };
+})();
+const TITLE = { played: false, t0: 0, raf: 0, layers: null, parts: [], shake: 0, flash: 0, fired: {}, fell: {}, cv: null, waiting: false };
 const TITLE_FONT = s => `900 ${s}px "Arial Black","Archivo Black","Helvetica Neue",Arial,sans-serif`;
 const TITLE_STRETCH = 1.4;                 // horizontal stretch for the extra-wide look
 // Timeline (ms): each piece falls from `from` scale to 1, then hits.
@@ -2820,10 +2915,13 @@ function titleLayout(cv) {
 function drawTitle(cv) {
   TITLE.cv = cv; TITLE.layers = titleLayout(cv);
   const ui = document.querySelector('.title-ui');
-  if (TITLE.played || reduced()) { TITLE.played = true; ui.classList.add('in'); titleFrame(TITLE_END + 2000); return; }
+  if (TITLE.played || reduced()) { TITLE.played = true; TITLE.waiting = false; document.getElementById('t-gate').hidden = true; ui.classList.add('in'); titleFrame(TITLE_END + 2000); return; }
   if (TITLE.raf) return;                          // already animating: the loop picks up the new layout
   ui.classList.remove('in');
-  TITLE.t0 = performance.now(); TITLE.parts = []; TITLE.fired = {}; TITLE.shake = 0; TITLE.flash = 0;
+  if (TITLE.waiting || SFX.needsTap()) {          // sound needs a tap first: hold on black until "Tap to start"
+    TITLE.waiting = true; TITLE.fired = {}; TITLE.fell = {}; document.getElementById('t-gate').hidden = false; titleFrame(0); return;
+  }
+  TITLE.t0 = performance.now(); TITLE.parts = []; TITLE.fired = {}; TITLE.fell = {}; TITLE.shake = 0; TITLE.flash = 0;
   const loop = now => {
     const t = now - TITLE.t0;
     titleFrame(t);
@@ -2853,10 +2951,12 @@ function titleFrame(t) {
   c.fillStyle = '#000'; c.fillRect(0, 0, L.W, L.H);
   const sh = TITLE.shake * TITLE.shake * Math.min(L.W, L.H) * 0.025;
   c.save(); c.translate((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh);
+  const hits = [];
   for (const step of TITLE_TL) {
     const P = L[step.key]; if (t < step.start) continue;
     const k = Math.min(1, (t - step.start) / step.dur), e = k * k * k;
-    if (k >= 1 && !TITLE.fired[step.key]) { TITLE.fired[step.key] = t; if (t < TITLE_END + 500) titleImpact(P, step.key === 'l1', step.key === 'tag'); }
+    if (k < 1 && !TITLE.fell[step.key]) { TITLE.fell[step.key] = true; SFX.whoosh((step.dur - (t - step.start)) / 1000, step.key === 'tag'); }
+    if (k >= 1 && !TITLE.fired[step.key]) { TITLE.fired[step.key] = t; if (t < TITLE_END + 500) { titleImpact(P, step.key === 'l1', step.key === 'tag'); hits.push(step.key); } }
     const since = TITLE.fired[step.key] != null ? t - TITLE.fired[step.key] : -1;
     const sq = since >= 0 && since < 140 ? Math.sin(since / 140 * Math.PI) * 0.07 : 0;   // squash on landing
     const s = lerp(step.from, 1, e), rot = (P.rot || 0) + step.rot0 * (1 - e);
@@ -2868,6 +2968,9 @@ function titleFrame(t) {
     draw(s, Math.min(1, k * 2.2));
   }
   c.restore();
+  if (hits.length > 1) SFX.slam(true);            // skipped: everything lands at once, one big hit
+  else if (hits[0] === 'tag') SFX.tag();
+  else if (hits[0]) SFX.slam(hits[0] === 'l2');
   // dust and paint specks
   for (let i = TITLE.parts.length - 1; i >= 0; i--) {
     const p = TITLE.parts[i]; p.x += p.vx; p.y += p.vy; p.vy += 0.18; p.vx *= 0.95; p.life -= p.decay;
@@ -2878,8 +2981,18 @@ function titleFrame(t) {
   if (TITLE.flash > 0.005) { c.fillStyle = `rgba(255,255,255,${TITLE.flash})`; c.fillRect(0, 0, L.W, L.H); }
   TITLE.flash *= 0.82; TITLE.shake = Math.max(0, TITLE.shake - 0.06);
 }
-document.getElementById('scr-title').addEventListener('pointerdown', e => { if (!e.target.closest('button')) skipTitle(); });
-document.addEventListener('keydown', e => { if (state.screen === 'title' && !TITLE.played) skipTitle(); });
+function startTitle() {
+  if (!TITLE.waiting) return;
+  TITLE.waiting = false; document.getElementById('t-gate').hidden = true;
+  SFX.unlock().then(() => { if (state.screen === 'title') drawTitle(TITLE.cv || document.getElementById('title-cv')); });   // let audio wake up first
+}
+document.getElementById('t-gate').addEventListener('click', e => { e.stopPropagation(); startTitle(); });
+document.getElementById('scr-title').addEventListener('pointerdown', e => { if (TITLE.waiting) return; if (!e.target.closest('button')) skipTitle(); });
+document.addEventListener('keydown', e => {
+  if (state.screen !== 'title') return;
+  if (TITLE.waiting) { if (e.target.id !== 't-gate') { e.preventDefault(); startTitle(); } return; }
+  if (!TITLE.played) skipTitle();
+});
 
 
 /* =============================================================================
@@ -2887,7 +3000,7 @@ document.addEventListener('keydown', e => { if (state.screen === 'title' && !TIT
    ============================================================================= */
 const $ = id => document.getElementById(id);
 const reduceMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
-const settings = Object.assign({ teamSize: CONFIG.TEAM_SIZE, energy: CONFIG.ENERGY_MODE, speed: 1, reduceMotion: reduceMQ.matches, voice: true,
+const settings = Object.assign({ teamSize: CONFIG.TEAM_SIZE, energy: CONFIG.ENERGY_MODE, speed: 1, reduceMotion: reduceMQ.matches, voice: true, sfx: true,
   quality: /Mobi|Android/i.test(navigator.userAgent) ? 'low' : 'high' }, store.get('settings', {}));
 function applySettings() {
   const max = Math.min(...Object.keys(FACTIONS).map(f => rosterOf(f).length));
@@ -3090,18 +3203,33 @@ function renderSettings() {
   $('s-size').innerHTML = Array.from({ length: max }, (_, i) => `<option value="${i + 1}">${i + 1} vs ${i + 1}</option>`).join('');
   $('s-size').value = settings.teamSize; $('s-energy').value = settings.energy; $('s-speed').value = settings.speed;
   $('s-quality').value = settings.quality; $('s-motion').checked = settings.reduceMotion; $('s-voice').checked = settings.voice;
+  $('s-sfx').checked = settings.sfx; disarmReset();
 }
 function saveSettings() {
   const q = settings.quality;
   settings.teamSize = +$('s-size').value; settings.energy = $('s-energy').value; settings.speed = +$('s-speed').value;
   settings.quality = $('s-quality').value; settings.reduceMotion = $('s-motion').checked; speed = settings.speed;
-  settings.voice = $('s-voice').checked; avani.sync();
+  settings.voice = $('s-voice').checked; settings.sfx = $('s-sfx').checked; avani.sync();
   applySettings(); state.enemy = [];
   if (q !== settings.quality && W3.battle) { W3.battle.scene.traverse(o => { if (o.material && o.material.map) o.material.map.dispose(); }); W3.battle = null; }
   $('s-note').textContent = store.set('settings', settings) ? 'Saved.' : 'Storage is blocked here, so settings last until you close the page.';
 }
-['s-size', 's-energy', 's-speed', 's-quality', 's-motion', 's-voice'].forEach(id => $(id).addEventListener('change', saveSettings));
+['s-size', 's-energy', 's-speed', 's-quality', 's-motion', 's-voice', 's-sfx'].forEach(id => $(id).addEventListener('change', saveSettings));
 $('s-clear').addEventListener('click', () => { store.del('squad'); state.squad = []; $('s-note').textContent = 'Saved team cleared.'; });
+// Reset to beginning: tap twice (the first tap arms it), wipe everything this game saved, reload to the title.
+let resetArmT = 0;
+function disarmReset() { resetArmT = 0; clearTimeout(disarmReset.t); $('s-reset').textContent = 'Reset to beginning'; $('s-reset').classList.remove('armed'); }
+$('s-reset').addEventListener('click', () => {
+  if (!resetArmT) {
+    resetArmT = performance.now(); $('s-reset').textContent = 'Tap again to erase everything'; $('s-reset').classList.add('armed');
+    clearTimeout(disarmReset.t); disarmReset.t = setTimeout(disarmReset, 4000); return;
+  }
+  try {
+    const keys = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf('btcw.') === 0) keys.push(k); }
+    keys.forEach(k => localStorage.removeItem(k));
+  } catch (e) { /* storage blocked: nothing was saved, the reload alone resets */ }
+  try { location.reload(); } catch (e) { $('s-note').textContent = 'Progress erased. Reload the page to start over.'; }
+});
 
 // ------------------------------------------------------------------ SHOP ---
 // Coins, unlocks and the equipped Avani outfit (saved in the browser when storage works).
