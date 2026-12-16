@@ -351,7 +351,7 @@ body.av-on #prompt{display:none}
      bottom: { style: 'jeans'|'joggers'|'cargo'|'shorts', color }
      gear:   'blaster'|'slingshot'|'tray'|'lid'|'bottle'|'dumbbell'|'wraps'|'gloves'|'pillow'|'megaphone'|'extinguisher'|'none'
      extras: ['headband','glasses','shades','chain','backpack','shoulderpads','mask','sleepmask','scarf','beard','hivis',
-              'earrings','headset','bindi']
+              'earrings','headset']
    Art style: anime / comic cel shading. Look for CEL SHADING in the ART section:
    toonRamp() sets the light bands, RIM_GLSL the rim light, TOON.px the ink line width.
    To use a real model later, add a builder to MODELS that returns the rig
@@ -1618,7 +1618,6 @@ const MODELS = {
     }
     P(g.box, M(shade(L.skin || '#a8714c', -0.25)), head, [0.004 * k, hc - 0.012 * k, hr * 1.0], [fem ? 0.006 * k : 0.008 * k, fem ? 0.024 * k : 0.03 * k, 0.012 * k], [0.2, 0, 0.05]); // nose ridge
     face.mouth = P(g.box, mLip, head, [0, hc - 0.052 * k, hr * 0.97], [fem ? 0.03 * k : 0.034 * k, fem ? 0.009 * k : 0.006 * k, 0.01 * k], [0, 0, fem ? 0 : 0.06]);     // mouth
-    if (ex.includes('bindi')) P(g.sph, M('#c4142e'), head, [0, hc + 0.052 * k, hr * 0.99], [0.0065 * k, 0.0065 * k, 0.003 * k]);
     inkOn = true;
     // hair
     const hs = hair.style || 'short';
@@ -2404,7 +2403,6 @@ function drawAvani(x, S, o = {}) {
   eye(108, -1); eye(148, 1);
   x.strokeStyle = INK; x.lineWidth = 2.4;
   for (const [cx, d] of [[108, -1], [148, 1]]) { x.beginPath(); x.moveTo(cx - d * 11, 106); x.quadraticCurveTo(cx + d * 2, 99, cx + d * 15, 104); x.stroke(); }   // brows
-  x.fillStyle = '#c4142e'; x.beginPath(); x.arc(128, 108, 2.4, 0, TAU); x.fill();                          // bindi
   x.strokeStyle = L.skinLine; x.lineWidth = 1.8; x.beginPath(); x.moveTo(129, 132); x.quadraticCurveTo(133, 141, 128, 144); x.stroke();   // nose
   // mouth
   x.save(); x.translate(128, 157);
@@ -3398,10 +3396,24 @@ function renderAbilities() {
   if (sel) ad.innerHTML = `<b>${esc(sel.name)}</b>${esc(TARGET_LABEL[sel.target])}. ${esc(sel.desc || '')}`;
   else if (mine && pas) ad.innerHTML = `<b>Passive: ${esc(pas.name)}</b>${esc(pas.desc || '')}`;
   ad.hidden = !(sel || (mine && pas));
-  if (waiting) setPrompt(B.needsChoice(sel) ? 'Tap a target' : 'Tap the ability again or a glowing fighter');
+  const tz = waiting && sel ? tauntLock(u, input.slot) : null;
+  if (waiting) setPrompt(tz ? `Taunt: you must hit ${tz.map(x => x.name).join(' or ')}` : B.needsChoice(sel) ? 'Tap a target' : 'Tap the ability again or a glowing fighter');
+  if (tz && !TUT.active && !store.get('tipTaunt', false)) { store.set('tipTaunt', true); explainTaunt(tz); }
   else if (auto && mine) setPrompt('Auto battle');
   else setPrompt(mine ? '' : `Enemy turn: ${u.name}`);
   $('stage').style.setProperty('--abh', $('abil').offsetHeight + 'px');
+}
+// Taunting enemies force single-target attacks onto themselves; returns them when that limits the player's pick.
+function tauntLock(u, slot) {
+  const ab = B.ability(u, slot); if (!ab || (ab.target !== 'enemy' && ab.target !== 'splash')) return null;
+  const foes = B.enemies(u), tz = foes.filter(f => B.has(f, 'taunt'));
+  return tz.length && tz.length < foes.length ? tz : null;
+}
+let tauntTipT = 0;
+function explainTaunt(tz) {
+  const now = performance.now(); if (now - tauntTipT < 4000) return; tauntTipT = now;
+  const who = tz.map(x => x.name).join(' and ');
+  avani.say(`${who} ${tz.length > 1 ? 'are' : 'is'} taunting! See the red glow? While it's up, single-target attacks have to hit ${tz.length > 1 ? 'them' : who}. Area attacks still hit everyone.`, { autoHide: true });
 }
 function setPrompt(t) { const p = $('prompt'); p.textContent = t; p.hidden = !t; }
 $('abtns').addEventListener('click', e => { const b = e.target.closest('[data-slot]'); if (b && !b.disabled) selectSlot(b.dataset.slot); });
@@ -3472,7 +3484,13 @@ $('stage').addEventListener('pointermove', e => {
   if (ok && B.needsChoice(B.ability(input.unit, input.slot))) input.aim = hover;
 });
 $('stage').addEventListener('pointerleave', () => { hover = null; });
-$('stage').addEventListener('click', e => { if (!W3.r || e.target !== W3.r.domElement) return; const u = unitAt(...stageXY(e)); if (u) confirmTarget(u); });
+$('stage').addEventListener('click', e => {
+  if (!W3.r || e.target !== W3.r.domElement) return;
+  const u = unitAt(...stageXY(e)); if (!u) return;
+  const tz = input && !paused && u.team !== input.unit.team ? tauntLock(input.unit, input.slot) : null;
+  if (tz && !tz.includes(u)) { floatText(u, 'TAUNT! HIT ' + tz[0].name.toUpperCase(), '#ff6a5a', 0.7); if (!TUT.active) explainTaunt(tz); return; }
+  confirmTarget(u);
+});
 
 // --- per-frame battle work ---
 function battleUpdate(dt) {
